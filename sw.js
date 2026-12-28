@@ -1,6 +1,6 @@
 /* Работа без интернета и напоминания */
-const V = 'vird-app-7', PICS = 'vird-app-pics-4';
-const SHELL = ['./', 'app.css', 'app.js', 'lang.js', 'foto.js', 'quran.js', 'dua.js', 'start.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'font/cyrillic.woff2', 'font/latin.woff2'];
+const V = 'vird-app-8', PICS = 'vird-app-pics-5';
+const SHELL = ['./', 'app.css', 'app.js', 'lang.js', 'foto.js', 'quran.js', 'dua.js', 'plus.js', 'start.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'font/cyrillic.woff2', 'font/latin.woff2'];
 self.addEventListener('install', e => e.waitUntil(Promise.race([caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).catch(() => { }), new Promise(r => setTimeout(r, 4000))]).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('vird-app-') && x !== V && x !== PICS).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

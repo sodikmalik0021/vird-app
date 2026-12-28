@@ -17,7 +17,7 @@ V.quran = () => {
   const l = kvv('last'), b = `<div class="scroll grey"><div class="pad tabs col"><h1 class="t34" style="margin:0 6px">${t('quran')}</h1>`; if (!Q.m) return b + (Q.err ? `<p class="sec ctr" style="padding:30px 10px">${t('q_load')}</p><button class="cta lt" data-a="qre">${t('retry')}</button>` : loadr) + '</div></div>';
   return b + `<label class="srch">${ic('search', 20)}<input id="qq" type="search" placeholder="${t('q_find')}" aria-label="${t('q_find')}" enterkeyhint="search" autocomplete="off" value="${esc(Q.q)}"></label>
 ${l ? `<button class="card row" data-a="qopen|${l.s}|${l.a}" style="width:100%;gap:14px;padding:16px 18px;background:var(--a);color:#fff"><span>${ic('book-open', 26, 1.6)}</span><span class="g"><span class="t13" style="display:block;color:#d5e8e6">${t('q_cont')}</span><span class="t17" style="display:block">${sn(l.s)}, ${t('q_ayah')} ${l.a}</span></span>${ic('chevron-right', 20, 2)}</button>` : ''}
-<button class="card row" data-a="go|dua" style="width:100%;gap:14px;padding:14px 18px"><span class="acc">${ic('hand', 24, 1.6)}</span><span class="g t17">${t('d_t')}</span><span class="sec">${ic('chevron-right', 18, 2)}</span></button>
+${planrow()}<button class="card row" data-a="go|dua" style="width:100%;gap:14px;padding:14px 18px"><span class="acc">${ic('hand', 24, 1.6)}</span><span class="g t17">${t('d_t')}</span><span class="sec">${ic('chevron-right', 18, 2)}</span></button>
 <div id="ql" style="display:flex;flex-direction:column;gap:14px">${qlist()}</div></div></div>`;
 };
 function qlist() {
