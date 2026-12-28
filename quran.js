@@ -29,7 +29,7 @@ function qlist() {
   return h;
 }
 const MED = new Set([2, 3, 4, 5, 8, 9, 13, 22, 24, 33, 47, 48, 49, 55, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 76, 98, 99, 110]);
-const askel = s => s.normalize('NFD').replace(/[\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+const askel = s => s.normalize('NFD').replace(/[\u064b-\u065f\u0670\u06d6-\u06ed\u08f0-\u08f2\u0640]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 function qfind(q) { const ar = /[\u0621-\u064a]/.test(q), k = qset().tr[0]; if (!Q.ar || (!ar && k && !Q.tr[k])) { qload().then(() => { const b = $('#ql'); if (b) b.innerHTML = qlist(); }).catch(() => { }); return null; } if (!ar && !k) return []; const o = [], z = ar ? askel(q) : q; if (ar && !Q.sk) Q.sk = Q.ar.map(s => s.map(askel)); (ar ? Q.sk : Q.tr[k]).forEach((s, i) => s.forEach((x, j) => { if ((Array.isArray(x) ? x[0] : x).toLowerCase().includes(z)) o.push([i + 1, j + 1]); })); return o; }
 function qrow(s, a, q) { const k = qset().tr[0], x = k && TT(k, s, a); let p = x ? x[0] : ''; if (q && p) { const i = p.toLowerCase().indexOf(q); const f = Math.max(0, i - 50); p = (f ? '…' : '') + esc(p.slice(f, i)) + '<mark>' + esc(p.slice(i, i + q.length)) + '</mark>' + esc(p.slice(i + q.length, i + q.length + 90)); if (i < 0) p = esc(x[0].slice(0, 130)); } else p = esc(p.slice(0, 130)); return `<button class="li" style="align-items:flex-start;padding:12px 0" data-a="qopen|${s}|${a}"><span class="g"><span class="t15b acc" style="display:block">${sn(s)}, ${s}:${a}</span>${p ? `<span class="t15" style="display:block;margin-top:2px">${p}</span>` : ''}</span></button>`; }
 /* чтение */
