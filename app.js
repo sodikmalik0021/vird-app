@@ -40,7 +40,7 @@ const overlay = (d, x) => { const r = { ...x }; for (const p of [S.bt?.d === d ?
 const pend = () => !!S.bt || Object.keys(S.out).length > 0 || Object.keys(S.kp).length > 0, svout = () => { LS.set('out', S.out); LS.set('ob', S.ob); LS.set('bt', S.bt); };
 function put(k, v) {
   const d = S.late ? addDay(S.st.today, -1) : S.st.today, o = S.late ? S.yd : S.st.data, old = o[k] || 0; if (!(k in (S.out[d] || {}))) (S.ob[d] ??= {})[k] = old; o[k] = v; (S.out[d] ??= {})[k] = v;
-  delete S.md[d.slice(0, 7) + '-01']; svout(); keep(); synUI(); clearTimeout(ft); ft = setTimeout(flush, 450);
+  if (S.late) delete S.md[d.slice(0, 7) + '-01']; svout(); keep(); synUI(); clearTimeout(ft); ft = setTimeout(flush, 450);
 }
 async function flush() {
   if (busy || !S.tok || (!S.bt && !Object.keys(S.out).length)) return; busy = true; let bad = false, did = false;
