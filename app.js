@@ -47,7 +47,7 @@ async function flush() {
       if (S.st) { S.st.streak = r.streak; S.st.best = Math.max(S.st.best, r.streak); keep(); }
     } catch (e) { if (e.code === 'day') { delete S.out[d]; toast(msg(e)); } else { bad = true; if (!warned) { warned = true; toast(t('offl'), 4500); } } }
   }
-  LS.set('out', S.out); busy = false; if (!bad && Object.keys(S.out).length) flush(); if (S.scr === 'results') { S.md = {}; render(); }
+  LS.set('out', S.out); busy = false; if (!bad && Object.keys(S.out).length) flush(); if (S.scr === 'results') { S.md = {}; render(); } else if (S.scr === 'today' && !S.sheet) render(true);
 }
 const run = async (fn, el) => { if (el) el.disabled = true; try { return await fn(); } catch (e) { toast(msg(e)); } finally { if (el) el.disabled = false; } };
 

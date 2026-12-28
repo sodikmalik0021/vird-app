@@ -32,7 +32,7 @@
     for (i = 0; i < 26; i++) rings.push({ x: Math.random(), y: Math.random(), t: Math.random() });
     var dot = document.createElement('canvas'); dot.width = dot.height = 32; var dg = dot.getContext('2d'), gr = dg.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); dg.fillStyle = gr; dg.fillRect(0, 0, 32, 32);
     function size() {
-      W = cv.clientWidth || 390; H = cv.clientHeight || 844; D = Math.max(1.5, Math.min(2, window.devicePixelRatio || 1)); if (W > 700) D = Math.min(D, 1.5); if (cv._lite) D = 1.25;
+      W = cv.clientWidth || 390; H = cv.clientHeight || 844; D = Math.max(1.3, Math.min(2, window.devicePixelRatio || 1)); if (W > 700) D = Math.min(D, 1.3); if (cv._lite) D = 1.25;
       var a = Math.round(W * D), b = Math.round(H * D); if (cv.width !== a || cv.height !== b) { cv.width = a; cv.height = b; off.width = Math.round(a * 0.75); off.height = Math.round(b * 0.75); }
       if (get().foot) { var ft = get().foot, cx = get().cx || W / 2; K = Math.max(2 * Math.min(cx, W / 2) / (PW + 2 * EX), ft / FOOT); Y0 = ft - FOOT * K; X0 = cx - PW * K / 2; return; } { K = Math.max(W / PW, H / PH); Y0 = (H - PH * K) * (W > H ? 0.42 : 0.5); } X0 = (W - PW * K) / 2;
     }
@@ -46,7 +46,7 @@
     var ty = document.createElement('canvas'), tg0 = ty.getContext('2d'); ty.width = 48; ty.height = 48;
     function spread(sx, sy, sw, sh, tw, th, dx, dy, dw, dh, fade, vert) {
       if (dw < 2 || dh < 2) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); tg0.clearRect(0, 0, 48, 48); tg0.imageSmoothingQuality = 'high'; tg0.drawImage(cv, sx * D, sy * D, sw * D, sh * D, 0, 0, tw, th); g.imageSmoothingQuality = 'high';
-      for (var i = 1; i <= 14; i++) { g.save(); g.beginPath(); var a = fade * (i - 1) / 14, b = i === 14 ? 1e5 : fade * i / 14; if (vert) g.rect(dx * D, (dy + a) * D, dw * D, (b - a) * D); else g.rect((dx + a) * D, dy * D, (b - a) * D, dh * D); g.clip(); g.globalAlpha = i / 14; g.drawImage(ty, 0.5, 0.5, tw - 1, th - 1, dx * D, dy * D, dw * D, dh * D); g.restore(); }
+      for (var i = 1; i <= 9; i++) { g.save(); g.beginPath(); var a = fade * (i - 1) / 9, b = i === 9 ? 1e5 : fade * i / 9; if (vert) g.rect(dx * D, (dy + a) * D, dw * D, (b - a) * D); else g.rect((dx + a) * D, dy * D, (b - a) * D, dh * D); g.clip(); g.globalAlpha = i / 9; g.drawImage(ty, 0.5, 0.5, tw - 1, th - 1, dx * D, dy * D, dw * D, dh * D); g.restore(); }
       g.restore();
     }
     function beyond() {
@@ -82,7 +82,7 @@
       // мягкое сияние низкого солнца
       var low = ((cur.golden || 0) + (cur.sunrise || 0)) * (0.2 + 0.05 * Math.sin(T * 0.6)); if (low > 0.01) { var r = g.createRadialGradient(-20, py(900), 0, -20, py(900), W * 1.15); r.addColorStop(0, 'rgba(255,214,150,' + low + ')'); r.addColorStop(1, 'rgba(255,214,150,0)'); g.globalAlpha = 1; g.globalCompositeOperation = 'screen'; g.fillStyle = r; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
       // рябь: ряды воды смещаются, ближе к нам сильнее
-      if (wx.snow < 0.6) {
+      if (wx.snow < 0.6 && !get().foot) {
         g.save(); pool(g); g.clip(); g.globalAlpha = 1; var y0 = py(1655), y1 = Math.min(H, py(1825)); g.setTransform(1, 0, 0, 1, 0, 0);
         for (var y = y0; y < y1; y++) { var q = (y - y0) / (py(1825) - y0), dx = (Math.sin(y * (2.3 - q) + T * 2.1) * 0.8 + Math.sin(y * 0.83 - T * 1.35) * 0.7) * (0.5 + q * 1.1) * D, sy = Math.round(y * D), sh = Math.ceil(D); if (sy + sh <= cv.height) g.drawImage(cv, 0, sy, cv.width, sh, dx, sy, cv.width, sh); }
         g.restore();
@@ -107,7 +107,7 @@
       var L = new Live(cv, get), last = 0, mq = window.matchMedia('(prefers-reduced-motion: reduce)'), ready = false, pt = 0, avg = 16, n = 0;
       function tick(t) {
         requestAnimationFrame(tick); if (pt && t - pt < 250) { avg += (t - pt - avg) * 0.03; if (++n > 150) cv._lite = avg > 30 || (cv._lite && avg > 20); } pt = t;
-        if (get().hidden || document.hidden || t - last < (cv._lite ? 60 : 31)) return; if (mq.matches && ready && t - last < 1500) return;
+        if (get().hidden || document.hidden || t - last < (cv._lite ? 66 : get().foot ? 40 : 31)) return; if (mq.matches && ready && t - last < 1500) return;
         var dt = last ? Math.min(0.1, (t - last) / 1000) : 0.03; last = t; ready = L.draw(mq.matches ? 40 : 40 + t / 1000, dt); if (ready) cv.dataset.ready = '1';
       }
       requestAnimationFrame(tick);
