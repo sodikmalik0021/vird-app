@@ -97,7 +97,7 @@ function taskList(tk, who) {
 
 /* ---------- экраны ---------- */
 const V = {
-  welcome: () => `<div style="position:absolute;left:0;right:0;top:calc(var(--st) + 44px);text-align:center;color:var(--on)"><div style="display:grid;place-items:center">${logo(54)}</div><h1 style="margin-top:10px;font-size:56px;line-height:60px;font-weight:600;letter-spacing:-.045em">${t('app')}</h1><p style="margin:8px 30px 0;white-space:pre-line">${t('slogan')}</p></div>
+  welcome: () => `<div class="wl" style="position:absolute;left:0;right:0;top:calc(var(--st) + 44px);text-align:center;color:var(--on)"><div style="display:grid;place-items:center">${logo(54)}</div><h1 style="margin-top:10px;font-size:56px;line-height:60px;font-weight:600;letter-spacing:-.045em">${t('app')}</h1><p style="margin:8px 30px 0;white-space:pre-line">${t('slogan')}</p></div>
 <button class="chip gl" style="position:absolute;right:16px;top:calc(var(--st) + 14px)" data-a="sheet|lang">${ic('globe', 18)}${LANGS.find(x => x[0] === LG)[1]}</button>
 <div class="col" style="position:absolute;left:20px;right:20px;bottom:calc(var(--sb) + 30px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><button class="cta gl" data-a="go|login">${t('enter')}</button><button class="cta" data-a="go|register">${t('start')}</button></div>`,
   login: () => auth(t('login'), t('hidephone'), 'login', fld(t('phone'), 'ph', 'type="tel" inputmode="tel" autocomplete="tel" required', pre()) + fld(t('pass'), 'pw', 'type="password" autocomplete="current-password" required') + err + cta(t('enter')) + `<button type="button" class="txt" data-a="swap|register">${t('mkacc')}</button><button type="button" class="txt" style="color:var(--sec);margin-top:-14px" data-a="swap|recover">${t('forgot')}</button>`),
