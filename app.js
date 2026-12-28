@@ -79,7 +79,7 @@ let SQ = { hour: 12, weather: 'clear', hidden: true };
 /* ---------- дела ---------- */
 function eff() { const src = [S.st.me.tasks, ...S.st.groups.map(g => g.tasks)], r = {}; for (const k of KS) { const on = src.filter(x => x[k]?.on), a = on.length ? on : src; r[k] = { on: on.length > 0, n: Math.max(...a.map(x => x[k]?.n || 1)) }; } return r; }
 const ok = (k, n, d) => k === 'namaz' ? (d.namaz || 0) === 31 : k === 'azkar' ? (d.azkar || 0) === 3 : (d[k] || 0) >= n, bits = x => { let n = 0; for (x = x || 0; x; x >>= 1) n += x & 1; return n; };
-function note(k, n, d) { const v = d[k] || 0; if (k === 'namaz') return t('of', { a: bits(v), b: 5 }); if (k === 'azkar') return v === 1 ? t('morning') : v === 2 ? t('evening') : t('s_azkar'); if (k === 'zikr') return t('of', { a: num(v), b: num(n) }); if (k === 'fast') return t('s_fast'); return v && v < n ? t('of', { a: v, b: n }) : Math.max(v, n) + ' ' + pl(Math.max(v, n), 'pages'); }
+function note(k, n, d) { const v = d[k] || 0; if (k === 'namaz') return t('of', { a: bits(v), b: 5 }); if (k === 'azkar') return v === 1 ? t('morning') : v === 2 ? t('evening') : t('of', { a: bits(v), b: 2 }); if (k === 'zikr') return num(v) + ' / ' + num(n); if (k === 'fast') return t('s_fast'); return v && v < n ? t('of', { a: v, b: n }) : Math.max(v, n) + ' ' + pl(Math.max(v, n), 'pages'); }
 const dd = () => S.late ? S.yd : S.st.data;
 
 /* ---------- кирпичики ---------- */
