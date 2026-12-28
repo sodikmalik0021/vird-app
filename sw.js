@@ -1,12 +1,12 @@
 /* Работа без интернета и напоминания */
-const V = 'vird-app-5', PICS = 'vird-app-pics-2';
-const SHELL = ['./', 'app.css', 'app.js', 'lang.js', 'foto.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'font/cyrillic.woff2', 'font/latin.woff2'];
+const V = 'vird-app-6', PICS = 'vird-app-pics-3';
+const SHELL = ['./', 'app.css', 'app.js', 'lang.js', 'foto.js', 'quran.js', 'start.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'font/cyrillic.woff2', 'font/latin.woff2'];
 self.addEventListener('install', e => e.waitUntil(Promise.race([caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).catch(() => { }), new Promise(r => setTimeout(r, 4000))]).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('vird-app-') && x !== V && x !== PICS).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin) return;
-  if (/\/(img|font)\//.test(u.pathname)) {
+  if (/\/(img|font|q)\//.test(u.pathname)) {
     e.respondWith(caches.match(r).then(m => m || fetch(r).then(x => { if (x.ok) { const c = x.clone(); caches.open(PICS).then(k => k.put(r, c)); } return x; })));
     return;
   }
