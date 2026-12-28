@@ -210,11 +210,12 @@ function render(soft) {
 }
 function rs(anim) { const b = $('#sheet'); if (!S.sheet) { b.innerHTML = ''; b.className = ''; return; } const y = anim ? 0 : $('.sh', b)?.scrollTop || 0; let h; try { h = SH[S.sheet](); } catch (e) { console.error(e); h = loadr; } b.className = anim ? 'in' : ''; b.innerHTML = `<button class="dim" data-a="closes" aria-label="${t('close')}" tabindex="-1"></button><section class="sh" role="dialog" aria-modal="true" tabindex="-1"><div class="grab"></div>${h}</section>`; if (anim) $('.sh', b).focus({ preventScroll: true }); else $('.sh', b).scrollTop = y; if (S.sheet === 'city') wxRows(); }
 const depth = () => S.stack.length + (S.sheet ? 1 : 0);
-function go(s) { const had = !!S.sheet; S.sheet = null; S.stack.push(S.scr); if (!had) history.pushState({ d: depth() }, ''); S.scr = s; rs(); render(); enter(s); }
-function open(s, a = null) { const had = !!S.sheet; S.sheet = s; S.sa = a; if (!had) history.pushState({ d: depth() }, ''); rs(true); }
-function closes() { if (!S.sheet) return; S.sheet = null; rs(); history.back(); }
-function home(s) { const n = depth(); S.stack = []; S.sheet = null; S.scr = s; if (n) history.go(-n); rs(); render(); if (S.st) enter(s); }
-addEventListener('popstate', e => { const d = e.state?.d || 0; if (d > depth()) { history.back(); return; } let ch = false; while (depth() > d) { ch = true; if (S.sheet) S.sheet = null; else S.scr = S.stack.pop(); } if (ch) { rs(); render(); if (S.st) enter(S.scr); } });
+let wait = null, res = null; function hback(n) { wait = new Promise(r => { res = () => { res = wait = null; r(); }; }); history.go(-n); setTimeout(() => res?.(), 500); }
+function go(s) { if (wait) { wait.then(() => go(s)); return; } const had = !!S.sheet; S.sheet = null; S.stack.push(S.scr); if (!had) history.pushState({ d: depth() }, ''); S.scr = s; rs(); render(); enter(s); }
+function open(s, a = null) { if (wait) { wait.then(() => open(s, a)); return; } const had = !!S.sheet; S.sheet = s; S.sa = a; if (!had) history.pushState({ d: depth() }, ''); rs(true); }
+function closes() { if (!S.sheet) return; S.sheet = null; rs(); hback(1); }
+function home(s) { const n = depth(); S.stack = []; S.sheet = null; S.scr = s; if (n) hback(n); rs(); render(); if (S.st) enter(s); }
+addEventListener('popstate', e => { const d = e.state?.d || 0; res?.(); if (d > depth()) { history.back(); return; } let ch = false; while (depth() > d) { ch = true; if (S.sheet) S.sheet = null; else S.scr = S.stack.pop(); } if (ch) { rs(); render(); if (S.st) enter(S.scr); } });
 function enter(s) {
   if (['group', 'gset', 'fines'].includes(s) && S.gid) loadG().then(() => { if (S.scr === s && !S.sheet) render(true); }).catch(e => { if (e.code === 'member') { delete S.g[S.gid]; load().then(() => home('group')).catch(() => { }); } });
   if (s === 'results') month(); if (PHOTO.includes(s)) weather([cty()]);
@@ -268,7 +269,7 @@ const ph = v => { let d = v.replace(/\D/g, ''); if (/^9960\d{9}$/.test(d)) d = '
 const F = {
   login: async f => { S.ph = f.ph; S.tok = (await rpc('vp_login', { p_phone: ph(f.ph), p_pass: f.pw })).token; LS.set('tok', S.tok); await entered(); },
   register: async f => { S.ph = f.ph; const r = await rpc('vp_register', { p_phone: ph(f.ph), p_name: f.nm, p_pass: f.pw, p_lang: LG, p_tz: cp(cty()).tz }); S.tok = r.token; LS.set('tok', S.tok); await load(); S.rc = r.recovery; S.fresh = true; S.scr = 'code'; render(); },
-  recover: async f => { S.ph = f.ph; const r = await rpc('vp_recover', { p_phone: ph(f.ph), p_code: f.cd, p_pass: f.pw }); S.tok = r.token; LS.set('tok', S.tok); await load(); home('today'); S.rc = r.recovery; setTimeout(() => go('code'), 60); },
+  recover: async f => { S.ph = f.ph; const r = await rpc('vp_recover', { p_phone: ph(f.ph), p_code: f.cd, p_pass: f.pw }); S.tok = r.token; LS.set('tok', S.tok); await load(); S.rc = r.recovery; home('today'); go('code'); },
   create: async f => { const r = await call('vp_group_create', { p_name: f.nm, p_pass: f.pw }); await load(); S.gid = r.id; keep(); await loadG(); S.scr = 'group'; render(); open('invite'); },
   join: async f => { const r = await call('vp_group_join', { p_key: f.key, p_pass: f.pw }); S.inv = null; LS.set('inv', null); await load(); S.gid = r.id; keep(); S.md = {}; home('group'); },
   gset: async f => { S.g[S.gid] = await call('vp_group_update', { p_group: S.gid, p: { name: f.nm, password: f.pw } }); S.st.groups.find(x => x.id === S.gid).name = G().name; keep(); toast(t('okd')); },
