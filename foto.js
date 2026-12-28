@@ -21,8 +21,9 @@
     return { dark: lum(c) > 0.23, D: D, rgb: c.map(Math.round) };
   }
   var POOL = [[300, 1655], [716, 1655], [880, 1825], [150, 1825]];
+  var FOOT = 1592, EX = 74; // низ здания на снимке и запас по бокам (зеркальное продолжение стен)
   function Live(cv, get) {
-    var g = cv.getContext('2d'), im = {}, off = document.createElement('canvas'), og = off.getContext('2d'), cur = null, D = 1, W, H, K, X0, Y0, drops = [], flakes = [], rings = [], i, wx = { rain: 0, snow: 0, fog: 0, storm: 0, cum: 0, cir: 0 };
+    var g = cv.getContext('2d'), im = {}, off = document.createElement('canvas'), og = off.getContext('2d'), mk = document.createElement('canvas'), mg = mk.getContext('2d'), cur = null, D = 1, W, H, K, X0, Y0, drops = [], flakes = [], rings = [], i, wx = { rain: 0, snow: 0, fog: 0, storm: 0, cum: 0, cir: 0 };
     var need = function (n) { if (!im[n]) { im[n] = new Image(); im[n].decoding = 'async'; im[n].src = 'img/' + n + '.webp'; im[n].onerror = function () { setTimeout(function () { delete im[n]; }, 5000); }; } return im[n]; };
     var ok = function (e) { return e && e.complete && e.naturalWidth > 0; };
     for (i = 0; i < 190; i++) drops.push({ x: Math.random(), y: Math.random(), z: Math.random() });
@@ -32,13 +33,18 @@
     function size() {
       W = cv.clientWidth || 390; H = cv.clientHeight || 844; D = Math.max(1.5, Math.min(2, window.devicePixelRatio || 1)); if (W > 700) D = Math.min(D, 1.5); if (cv._lite) D = 1.25;
       var a = Math.round(W * D), b = Math.round(H * D); if (cv.width !== a || cv.height !== b) { cv.width = a; cv.height = b; off.width = Math.round(a * 0.75); off.height = Math.round(b * 0.75); }
-      K = Math.max(W / PW, H / PH); X0 = (W - PW * K) / 2; Y0 = (H - PH * K) * (W > H ? 0.42 : 0.5);
+      if (get().foot) { K = Math.max(W / (PW + 2 * EX), (H - 22) / FOOT); Y0 = H - 22 - FOOT * K; } else { K = Math.max(W / PW, H / PH); Y0 = (H - PH * K) * (W > H ? 0.42 : 0.5); } X0 = (W - PW * K) / 2;
     }
     var px = function (x) { return X0 + x * K; }, py = function (y) { return Y0 + y * K; };
-    function photo(c, name, a) { if (a <= 0.003 || !ok(need(name))) return; c.globalAlpha = a; c.drawImage(im[name], X0, Y0, PW * K, PH * K); }
+    function put(c, i) {
+      c.drawImage(i, X0, Y0, PW * K, PH * K); if (X0 < 0.5) return; var e = Math.min(1, (X0 / K + 1) / PW), iw = i.naturalWidth, ih = i.naturalHeight, w = e * PW * K;
+      c.save(); c.translate(X0 + 0.4, 0); c.scale(-1, 1); c.drawImage(i, 0, 0, e * iw, ih, 0, Y0, w, PH * K); c.restore();
+      c.save(); c.translate(X0 + PW * K - 0.4, 0); c.scale(-1, 1); c.drawImage(i, (1 - e) * iw, 0, e * iw, ih, -w, Y0, w, PH * K); c.restore();
+    }
+    function photo(c, name, a) { if (a <= 0.003 || !ok(need(name))) return; c.globalAlpha = a; put(c, im[name]); }
     function band(n, y, h, x, a) { // бесшовная лента облаков
       if (a <= 0.01 || !ok(need(n))) return; var img = im[n]; h *= K * 2.4; var w = h * img.naturalWidth / img.naturalHeight; x = -(((x % w) + w) % w); og.globalAlpha = a;
-      for (var q = px(0) + x; q < W; q += w) if (q + w > 0) og.drawImage(img, q, py(y), w, h);
+      for (var q = x; q < W; q += w) og.drawImage(img, q, py(y), w, h);
     }
     function pool(c) { c.beginPath(); POOL.forEach(function (p, j) { c[j ? 'lineTo' : 'moveTo'](px(p[0]), py(p[1])); }); c.closePath(); }
     this.draw = function (T, dt) {
@@ -58,7 +64,7 @@
         band('cumulus', 560, 210, T * 6 + 300, wx.cum * 0.95); band('cumulus', 330, 330, T * 10 + 40, wx.cum * (w === 'clouds' ? 0.9 : 0.6));
         var tn = mix(tw, TINT); if (w === 'snow') tn = tn.map(function (v, j) { return v * D0 + [58, 70, 96][j] * nt; });
         og.globalCompositeOperation = 'source-atop'; og.globalAlpha = 0.45 + 0.42 * nt; og.fillStyle = 'rgb(' + tn.map(Math.round) + ')'; og.fillRect(0, 0, W, H);
-        og.globalCompositeOperation = 'destination-in'; og.globalAlpha = 1; og.drawImage(im.mask, X0, Y0, PW * K, PH * K);
+        og.globalCompositeOperation = 'destination-in'; og.globalAlpha = 1; og.globalCompositeOperation = 'destination-in'; if (X0 > 0.5) { mg.setTransform(1, 0, 0, 1, 0, 0); mg.clearRect(0, 0, mk.width, mk.height); mk.width = off.width; mk.height = off.height; mg.setTransform(D * 0.75, 0, 0, D * 0.75, 0, 0); put(mg, im.mask); og.setTransform(1, 0, 0, 1, 0, 0); og.drawImage(mk, 0, 0); } else og.drawImage(im.mask, X0, Y0, PW * K, PH * K);
         g.globalAlpha = nt > 0.6 ? 0.75 : 0.95; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(off, 0, 0, cv.width, cv.height); g.setTransform(D, 0, 0, D, 0, 0);
       }
       // мягкое сияние низкого солнца

@@ -1,5 +1,5 @@
 /* Работа без интернета и напоминания */
-const V = 'vird-app-1', PICS = 'vird-app-pics-1';
+const V = 'vird-app-2', PICS = 'vird-app-pics-2';
 const SHELL = ['./', 'app.css', 'app.js', 'lang.js', 'foto.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'font/cyrillic.woff2', 'font/latin.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('vird-app-') && x !== V && x !== PICS).map(x => caches.delete(x)))).then(() => self.clients.claim())));
