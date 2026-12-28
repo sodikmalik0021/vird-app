@@ -16,9 +16,10 @@
   }
   function mix(w, tab) { var r = [0, 0, 0], s = 0, k; for (k in w) { s += w[k]; for (var j = 0; j < 3; j++) r[j] += tab[k][j] * w[k]; } return r.map(function (x) { return x / s; }); }
   function lum(c) { var f = function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); }
+  var GND = { dawn: [70, 85, 110], sunrise: [186, 162, 152], day: [186, 176, 160], golden: [166, 138, 106], sunset: [98, 80, 92], night: [48, 38, 30], rain: [118, 110, 102], snow: [214, 218, 222] };
   function look(h, w) {
     var c = mix(weights(h, w), TOP), D = day(h), k = w === 'snow' ? 0.2 + 0.8 * D : w === 'storm' ? 0.62 : 1; c = c.map(function (x) { return x * k; });
-    return { dark: lum(c) > 0.23, D: D, rgb: c.map(Math.round) };
+    return { dark: lum(c) > 0.23, D: D, rgb: c.map(Math.round), gnd: mix(weights(h, w), GND).map(Math.round) };
   }
   var POOL = [[300, 1655], [716, 1655], [880, 1825], [150, 1825]];
   var FOOT = 1592, EX = 74; // низ здания на снимке и запас по бокам (зеркальное продолжение стен)
@@ -31,15 +32,26 @@
     for (i = 0; i < 26; i++) rings.push({ x: Math.random(), y: Math.random(), t: Math.random() });
     var dot = document.createElement('canvas'); dot.width = dot.height = 32; var dg = dot.getContext('2d'), gr = dg.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); dg.fillStyle = gr; dg.fillRect(0, 0, 32, 32);
     function size() {
-      W = cv.clientWidth || 390; H = cv.clientHeight || 844; D = Math.max(1.5, Math.min(2, window.devicePixelRatio || 1)); if (W > 700) D = Math.min(D, 1.5); if (cv._lite) D = 1.25;
+      W = cv.clientWidth || 390; H = cv.clientHeight || 844; D = Math.max(1.3, Math.min(2, window.devicePixelRatio || 1)); if (W > 700) D = Math.min(D, 1.3); if (cv._lite) D = 1.25;
       var a = Math.round(W * D), b = Math.round(H * D); if (cv.width !== a || cv.height !== b) { cv.width = a; cv.height = b; off.width = Math.round(a * 0.75); off.height = Math.round(b * 0.75); }
-      if (get().foot) { K = Math.max(W / (PW + 2 * EX), (H - 22) / FOOT); Y0 = H - 22 - FOOT * K; } else { K = Math.max(W / PW, H / PH); Y0 = (H - PH * K) * (W > H ? 0.42 : 0.5); } X0 = (W - PW * K) / 2;
+      if (get().foot) { var ft = get().foot, cx = get().cx || W / 2; K = Math.max(2 * Math.min(cx, W / 2) / (PW + 2 * EX), ft / FOOT); Y0 = ft - FOOT * K; X0 = cx - PW * K / 2; return; } { K = Math.max(W / PW, H / PH); Y0 = (H - PH * K) * (W > H ? 0.42 : 0.5); } X0 = (W - PW * K) / 2;
     }
     var px = function (x) { return X0 + x * K; }, py = function (y) { return Y0 + y * K; };
     function put(c, i) {
-      c.drawImage(i, X0, Y0, PW * K, PH * K); if (X0 < 0.5) return; var e = Math.min(1, (X0 / K + 1) / PW), iw = i.naturalWidth, ih = i.naturalHeight, w = e * PW * K;
+      c.drawImage(i, X0, Y0, PW * K, PH * K); if (X0 < 0.5) return; var e = Math.min(1, Math.min(X0 / K + 1, EX + 60) / PW), iw = i.naturalWidth, ih = i.naturalHeight, w = e * PW * K;
       c.save(); c.translate(X0 + 0.4, 0); c.scale(-1, 1); c.drawImage(i, 0, 0, e * iw, ih, 0, Y0, w, PH * K); c.restore();
       c.save(); c.translate(X0 + PW * K - 0.4, 0); c.scale(-1, 1); c.drawImage(i, (1 - e) * iw, 0, e * iw, ih, -w, Y0, w, PH * K); c.restore();
+    }
+    // продолжение снимка за его краем: мягко размытая земля внизу и пейзаж сбоку
+    var ty = document.createElement('canvas'), tg0 = ty.getContext('2d'); ty.width = 48; ty.height = 48;
+    function spread(sx, sy, sw, sh, tw, th, dx, dy, dw, dh, fade, vert) {
+      if (dw < 2 || dh < 2) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); tg0.clearRect(0, 0, 48, 48); tg0.imageSmoothingQuality = 'high'; tg0.drawImage(cv, sx * D, sy * D, sw * D, sh * D, 0, 0, tw, th); g.imageSmoothingQuality = 'high';
+      for (var i = 1; i <= 9; i++) { g.save(); g.beginPath(); var a = fade * (i - 1) / 9, b = i === 9 ? 1e5 : fade * i / 9; if (vert) g.rect(dx * D, (dy + a) * D, dw * D, (b - a) * D); else g.rect((dx + a) * D, dy * D, (b - a) * D, dh * D); g.clip(); g.globalAlpha = i / 9; g.drawImage(ty, 0.5, 0.5, tw - 1, th - 1, dx * D, dy * D, dw * D, dh * D); g.restore(); }
+      g.restore();
+    }
+    function beyond() {
+      var xr = X0 + PW * K + EX * K, yb = Y0 + PH * K, f = 70 * K * 2; if (xr < W - 1) spread(xr - 150 * K, 0, 150 * K, Math.min(H, yb), 3, 40, xr - f, 0, W - xr + f, Math.min(H, yb), f, false);
+      if (yb < H - 1) spread(0, yb - 120 * K, W, 120 * K, 14, 3, 0, yb - f, W, H - yb + f, f, true);
     }
     function photo(c, name, a) { if (a <= 0.003 || !ok(need(name))) return; c.globalAlpha = a; put(c, im[name]); }
     function band(n, y, h, x, a) { // бесшовная лента облаков
@@ -70,7 +82,7 @@
       // мягкое сияние низкого солнца
       var low = ((cur.golden || 0) + (cur.sunrise || 0)) * (0.2 + 0.05 * Math.sin(T * 0.6)); if (low > 0.01) { var r = g.createRadialGradient(-20, py(900), 0, -20, py(900), W * 1.15); r.addColorStop(0, 'rgba(255,214,150,' + low + ')'); r.addColorStop(1, 'rgba(255,214,150,0)'); g.globalAlpha = 1; g.globalCompositeOperation = 'screen'; g.fillStyle = r; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
       // рябь: ряды воды смещаются, ближе к нам сильнее
-      if (wx.snow < 0.6) {
+      if (wx.snow < 0.6 && !get().foot) {
         g.save(); pool(g); g.clip(); g.globalAlpha = 1; var y0 = py(1655), y1 = Math.min(H, py(1825)); g.setTransform(1, 0, 0, 1, 0, 0);
         for (var y = y0; y < y1; y++) { var q = (y - y0) / (py(1825) - y0), dx = (Math.sin(y * (2.3 - q) + T * 2.1) * 0.8 + Math.sin(y * 0.83 - T * 1.35) * 0.7) * (0.5 + q * 1.1) * D, sy = Math.round(y * D), sh = Math.ceil(D); if (sy + sh <= cv.height) g.drawImage(cv, 0, sy, cv.width, sh, dx, sy, cv.width, sh); }
         g.restore();
@@ -78,6 +90,7 @@
       }
       // живой свет ламп
       var lamp = Math.max(cur.night || 0, (cur.dawn || 0) * 0.5, (cur.snow || 0) * nt); if (lamp > 0.05) { g.globalCompositeOperation = 'screen'; [[508, 1470, 200], [508, 1230, 150], [250, 1300, 90], [758, 1300, 90]].forEach(function (L, j) { var a = lamp * (0.14 + 0.05 * Math.sin(T * (1.7 + j * 0.31) + j * 2) + 0.03 * Math.sin(T * 5.3 + j)), r = g.createRadialGradient(px(L[0]), py(L[1]), 0, px(L[0]), py(L[1]), L[2] * K); r.addColorStop(0, 'rgba(255,184,96,' + a + ')'); r.addColorStop(1, 'rgba(255,184,96,0)'); g.globalAlpha = 1; g.fillStyle = r; g.fillRect(px(L[0] - L[2]), py(L[1] - L[2]), 2 * L[2] * K, 2 * L[2] * K); }); g.globalCompositeOperation = 'source-over'; }
+      if (get().foot) { g.globalAlpha = 1; beyond(); }
       if (wx.fog > 0.01) {
         var fc = 'rgba(' + [214, 221, 227].map(function (v, j) { return Math.round(v * D0 + [52, 64, 84][j] * nt); }), F = g.createLinearGradient(0, py(500), 0, py(1750)); F.addColorStop(0, fc + ',.82)'); F.addColorStop(0.45, fc + ',.62)'); F.addColorStop(1, fc + ',.12)'); g.globalAlpha = wx.fog; g.fillStyle = F; g.fillRect(0, 0, W, H);
         if (ok(need('cirrus'))) [[760, 760, 9, 0.5], [1080, 620, -13, 0.42], [1380, 460, 17, 0.3]].forEach(function (B) { var bh = B[1] * K * 1.2, bw = bh * im.cirrus.naturalWidth / im.cirrus.naturalHeight, x = -((((T * B[2]) % bw) + bw) % bw); g.globalAlpha = wx.fog * B[3] * (0.35 + 0.65 * D0); for (var q = x; q < W; q += bw) g.drawImage(im.cirrus, q, py(B[0]), bw, bh); });
@@ -94,7 +107,7 @@
       var L = new Live(cv, get), last = 0, mq = window.matchMedia('(prefers-reduced-motion: reduce)'), ready = false, pt = 0, avg = 16, n = 0;
       function tick(t) {
         requestAnimationFrame(tick); if (pt && t - pt < 250) { avg += (t - pt - avg) * 0.03; if (++n > 150) cv._lite = avg > 30 || (cv._lite && avg > 20); } pt = t;
-        if (get().hidden || document.hidden || t - last < (cv._lite ? 60 : 31)) return; if (mq.matches && ready && t - last < 1500) return;
+        if (get().hidden || document.hidden || t - last < (cv._lite ? 66 : get().foot ? 40 : 31)) return; if (mq.matches && ready && t - last < 1500) return;
         var dt = last ? Math.min(0.1, (t - last) / 1000) : 0.03; last = t; ready = L.draw(mq.matches ? 40 : 40 + t / 1000, dt); if (ready) cv.dataset.ready = '1';
       }
       requestAnimationFrame(tick);
