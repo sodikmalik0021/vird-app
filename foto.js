@@ -4,7 +4,7 @@
   var PW = 1016, PH = 2040, N = ['dawn', 'sunrise', 'day', 'golden', 'sunset', 'night', 'rain', 'snow'];
   var TOP = { dawn: [62, 112, 170], sunrise: [177, 176, 192], day: [50, 114, 171], golden: [130, 146, 165], sunset: [93, 87, 116], night: [8, 15, 27], rain: [199, 207, 217], snow: [213, 221, 231] };
   var TINT = { dawn: [118, 134, 172], sunrise: [255, 222, 208], day: [255, 255, 255], golden: [255, 232, 196], sunset: [216, 150, 146], night: [46, 58, 84], rain: [150, 160, 172], snow: [222, 227, 234] };
-  var KEY = [[0, 'night'], [6.2, 'night'], [7.2, 'dawn'], [7.8, 'dawn'], [8.7, 'sunrise'], [9.4, 'sunrise'], [10.8, 'day'], [14.7, 'day'], [16.1, 'golden'], [17.1, 'golden'], [17.95, 'sunset'], [18.4, 'sunset'], [19.4, 'night'], [24, 'night']];
+  var KEY = [[0, 'night'], [6.75, 'night'], [6.9, 'dawn'], [7.95, 'dawn'], [8.3, 'sunrise'], [9.4, 'sunrise'], [10.8, 'day'], [14.7, 'day'], [16.1, 'golden'], [17.1, 'golden'], [17.7, 'sunset'], [18.85, 'sunset'], [19, 'night'], [24, 'night']];
   var sm = function (a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   function day(h) { return sm(7.1, 8.9, h) * (1 - sm(17.3, 18.9, h)); }
   function weights(h, w) {
