@@ -58,9 +58,9 @@ Object.assign(TX, {
   o_err: ['Не скачалось. Проверь интернет и место в телефоне.', 'Жүктөлгөн жок. Интернетти жана телефондогу орунду текшериңиз.', 'Юкланмади. Интернет ва телефондаги жойни текширинг.', 'Download failed. Check your internet and free space.', 'تعذر التنزيل. تحقق من الإنترنت والمساحة المتاحة.'],
   o_no: ['Этот браузер не умеет хранить файлы. Открой программу с главного экрана телефона.', 'Бул браузер файл сактай албайт. Программаны телефондун башкы экранынан ачыңыз.', 'Бу браузер файл сақлай олмайди. Дастурни телефоннинг бош экранидан очинг.', 'This browser cannot store files. Open the app from your home screen.', 'هذا المتصفح لا يحفظ الملفات. افتح التطبيق من الشاشة الرئيسية.']
 });
-const ofk = () => ['2', recid(), ...qset().tr, dl()].join();
+const ofk = () => ['3', recid(), ...qset().tr, dl()].join();
 const O = { busy: null, n: 0, of: 0, stop: false };
-const canOff = () => 'caches' in window && !!navigator.serviceWorker?.controller, otexts = () => [...new Set(['meta', 'ar', 'mushaf', 'm4', 't_' + RD[recid()][1], 'fast', 'dua', 'dua_ru', 'dua_' + dl(), ...qset().tr])].map(k => 'q/' + k + '.json').concat(['font/amiri-quran.woff2'], [...new Set(Object.values(DA))].map(n => `az/${n}.mp3`), dayahs());
+const canOff = () => 'caches' in window && !!navigator.serviceWorker?.controller, otexts = () => [...new Set(['meta', 'ar', 'mushaf', 'm4', 't_' + RD[recid()][1], 'fast', 'six', 'dua', 'dua_ru', 'dua_' + dl(), ...qset().tr])].map(k => 'q/' + k + '.json').concat(['font/amiri-quran.woff2'], [...new Set(Object.values(DA))].map(n => `az/${n}.mp3`), dayahs());
 SH.off = () => {
   const g = got(recid()), tx = LS.get('ofx') === ofk(), row = (i, title, sub, right) => `<div class="li" style="padding:6px 4px">${ic(i, 22)}<span class="g"><span class="t17m" style="display:block">${title}</span>${sub ? `<span class="t13 sec" style="display:block">${sub}</span>` : ''}</span>${right}</div>`, bt = (a, x, c = '') => `<button class="chip ${c}" data-a="${a}">${x}</button>`, ok = `<span class="acc" role="img" aria-label="${t('o_ok')}">${ic('check', 22, 2.4)}</span>`, pr = () => `<span class="t15b acc num" id="opr">${O.n} / ${O.of}</span>`;
   if (!Q.m || !Q.tm || !D.b) { Promise.all([Q.m || qget('meta').then(m => { Q.m = m; }), tload(), D.b || qget('dua').then(b => { D.b = b; })]).then(() => { if (S.sheet === 'off') rs(); }).catch(() => { }); return h2(t('o_t')) + loadr; }
@@ -83,8 +83,9 @@ Object.assign(A, {
 });
 
 /* ---------- звук в азкарах ---------- */
-/* записи «Хисн аль-муслим», чтец Хамад ад-Дурейхим; только там, где слова записи совпадают с текстом. Аяты читает выбранный чтец. */
-const DA = { 3518: 59, 5882: 108, 3504: 16, 5431: 180, 4828: 181, 10110: 184, 5932: 216, 5473: 126, 5141: 122 };
+/* записи «Хисн аль-муслим», чтец Хамад ад-Дурейхим; там, где слова записи не совпадают с текстом слово в слово (DV), человек видит пометку. Аяты читает выбранный чтец. */
+const DV = new Set(['5507', '5503', '5485', '5490e', '65906', '6034', '6335', '10947', '5377', '6003', '5502', '3578', '10571', 'z2', 'z6']);
+const DA = { 5507: 'z5', 5503: 79, 6093: 86, 5485: 84, 5508: 94, '5490m': '78a', '5490e': '78b', 65906: 87, 65102: 67, 6034: 102, 6335: 107, 10947: 66, 65905: 93, 5377: 53, 6003: 207, 5502: 235, 3578: 193, 10571: 10, 8294: '20a', '65092i': '20b', '65092o': 21, 6112: '262a', '6112b': '262b', z1: 'z1', z2: 'z2', z3: 'z3', z4: 'z4', z5: 'z5', z6: 'z6', 3518: 59, 5882: 108, 3504: 16, 5431: 180, 4828: 181, 10110: 184, 5932: 216, 5473: 126, 5141: 122 };
 Object.assign(TX, { d_play: ['Слушать', 'Угуу', 'Тинглаш', 'Listen', 'استماع'], d_by: ['Чтец дуа: Хамад ад-Дурейхим, «Хисн аль-муслим».', 'Дубаларды окуган: Хамад ад-Дурейхим, «Хисн аль-муслим».', 'Дуоларни ўқиган: Ҳамад ад-Дурайҳим, «Ҳисн ал-муслим».', 'Dua recordings: Hamad al-Duraihim, Hisn al-Muslim.', 'تسجيل الأدعية: حمد الدريهم، حصن المسلم.'] });
 const DU = { k: null, e: null, b: {} };
 /* аяты для азкаров склеиваются в один файл, поэтому тоже звучат без пауз */
@@ -96,7 +97,7 @@ function frames(b) {
   return u.subarray(i, n);
 }
 async function djoin(k) { const id = recid() + k; return DU.b[id] ??= URL.createObjectURL(new Blob(await Promise.all(dlist(k).map(async u => { const r = await caches?.match(u).catch(() => null) || await fetch(u); if (!r.ok) throw 0; return frames(await r.arrayBuffer()); })), { type: 'audio/mpeg' })); }
-const dsnd = k => D.b.i[k].q || DA[k] ? `<button class="chip dpl" data-a="dpl|${k}" aria-pressed="${DU.k === k}">${ic(DU.k === k ? 'pause' : 'play', 16, 2)}${t(DU.k === k ? 'q_pause' : 'd_play')}</button>` : '';
+const dsnd = k => DA[k] || D.b.i[k].q ? `<button class="chip dpl" data-a="dpl|${k}" aria-pressed="${DU.k === k}">${ic(DU.k === k ? 'pause' : 'play', 16, 2)}${t(DU.k === k ? 'q_pause' : 'd_play')}</button>` : '';
 function dmarks() { document.querySelectorAll('.dpl').forEach(b => { b.outerHTML = dsnd(b.dataset.a.split('|')[1]); }); }
 function dstop() { if (!DU.k) return; DU.k = null; DU.e.pause(); dmarks(); }
 A.dpl = async k => {
