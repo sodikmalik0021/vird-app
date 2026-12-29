@@ -106,3 +106,6 @@ html[lang=ar] body{font-family:Inter,-apple-system,'SF Arabic','Noto Naskh Arabi
 .mhd{position:relative;height:var(--lh);flex:none}.mhd svg{position:absolute;left:0;top:5%;width:100%;height:90%}.mhd span{position:absolute;inset:0;display:grid;place-items:center;font:calc(var(--lh)*.6)/1 qsn;color:var(--rt)}
 .pno{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--f3);border-radius:18px;padding:2px 14px 2px 4px;background:color-mix(in srgb,var(--f1) 12%,transparent)}
 .ppr{width:44px;height:44px;border-radius:14px;box-shadow:inset 0 0 0 1.5px #c3cecc}.ppr[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px #c3cecc,0 0 0 3px var(--a)}
+.bk.pl #mb{bottom:calc(var(--sb) + 82px)}.bk.pl .mpn{display:none}.bk.pl .mp{padding-bottom:4px}
+/* полоса у часов: iPhone берёт её цвет с верхнего края, затемнение шторки туда попадать не должно */
+#edge{pointer-events:none}body:has(#sheet:not(:empty)) #edge{z-index:6}
