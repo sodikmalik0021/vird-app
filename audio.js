@@ -8,14 +8,12 @@ async function tload() { const n = RD[recid()][1]; if (Q.tmn === n) return; cons
 /* iPhone играет при погашенном экране, только если программа заявила, что это музыка, а не звук страницы */
 const abg = () => { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { } };
 const mkau = () => { const e = document.createElement('audio'); e.setAttribute('playsinline', ''); e.preload = 'auto'; e.hidden = true; document.body.append(e); return e; };
-/* журнал звука: последние события, чтобы понять, почему телефон остановил чтение */
-const alog = (x, e) => { const l = LS.get('alog', []); l.push(new Date().toTimeString().slice(0, 8) + ' ' + x + (e ? ' ' + Math.floor(e.currentTime) + 'с' : '') + (document.hidden ? ' экран погашен' : '')); LS.set('alog', l.slice(-40)); };
 function Reel(h) {
   const T = this, e = T.e = mkau(); T.gone = true; T.s = T.a = 0; T.u = ''; T.want = null; T.rep = null; T.user = false; let iv = 0, was = 0, tries = 0;
   T.play = (s, a, rep) => {
     const t0 = a === 1 && !rep ? 0 : Q.tm[s - 1][a - 1], u = surl(s); T.gone = false; T.user = false; T.s = s; T.a = a; T.rep = rep || null; was = 0; e.loop = !!(rep || h.next(s)); abg();
     if (T.u !== u) { T.u = u; T.want = t0; e.src = u + (t0 ? '#t=' + t0 : ''); } else if (e.readyState > 0) { T.want = null; e.currentTime = t0; } else T.want = t0;
-    e.play().catch(x => { alog('отказ ' + x.name, e); if (x.name === 'NotAllowedError') h.stop(); });
+    e.play().catch(x => { if (x.name === 'NotAllowedError') h.stop(); });
   };
   const put = () => { if (T.want == null) return; const w = T.want; T.want = null; if (Math.abs(e.currentTime - w) > .2) e.currentTime = w; };
   const over = () => { if (T.rep) { if (--T.rep.n > 0) { e.currentTime = Q.tm[T.s - 1][T.a - 1]; return; } T.rep = null; T.gone = true; e.pause(); h.end(); return; } const n = h.next(T.s); if (n) { T.play(n, 1); h.on(n, 1); } else { T.gone = true; e.pause(); h.end(); } };
@@ -28,19 +26,19 @@ function Reel(h) {
   };
   T.pos = () => { try { if (e.duration > 0 && isFinite(e.duration)) navigator.mediaSession.setPositionState({ duration: e.duration, playbackRate: 1, position: Math.min(e.duration, e.currentTime) }); } catch { } };
   e.addEventListener('loadedmetadata', put); e.addEventListener('timeupdate', tick); e.addEventListener('seeked', () => T.pos());
-  e.addEventListener('playing', () => { put(); tries = 0; clearInterval(iv); iv = setInterval(tick, 50); alog('играет', e); h.state(true); T.pos(); });
+  e.addEventListener('playing', () => { put(); tries = 0; clearInterval(iv); iv = setInterval(tick, 50); h.state(true); T.pos(); });
   e.addEventListener('pause', () => {
-    clearInterval(iv); if (T.gone || e.ended) return; alog(T.user ? 'пауза' : 'остановил телефон', e);
+    clearInterval(iv); if (T.gone || e.ended) return;
     /* экран погас, и телефон сам остановил чтение: продолжаем. Звонок и другие программы не перебиваем */
-    if (!T.user && T.hid && Date.now() - T.hid < 4000 && tries++ < 3) { abg(); setTimeout(() => { if (!T.gone && !T.user && e.paused) e.play().catch(x => { alog('отказ ' + x.name, e); h.state(false); }); }, 80 * tries); return; } h.state(false);
+    if (!T.user && T.hid && Date.now() - T.hid < 4000 && tries++ < 3) { abg(); setTimeout(() => { if (!T.gone && !T.user && e.paused) e.play().catch(() => h.state(false)); }, 80 * tries); return; } h.state(false);
   });
-  e.addEventListener('ended', () => { clearInterval(iv); if (!T.gone) over(); }); for (const k of ['stalled', 'waiting']) e.addEventListener(k, () => { if (document.hidden) alog(k === 'stalled' ? 'нет данных' : 'ждёт загрузки', e); });
-  e.addEventListener('error', () => { if (!T.u) return; alog('ошибка ' + e.error?.code, e); T.u = ''; T.gone = true; h.err(); });
-  T.vis = () => { if (T.gone) return; T.hid = document.hidden ? Date.now() : 0; abg(); alog(document.hidden ? 'экран погас' : 'экран включён', e); if (!document.hidden) { tick(); h.state(!e.paused); hot(true); } }; document.addEventListener('visibilitychange', T.vis);
+  e.addEventListener('ended', () => { clearInterval(iv); if (!T.gone) over(); });
+  e.addEventListener('error', () => { if (!T.u) return; T.u = ''; T.gone = true; h.err(); });
+  T.vis = () => { if (T.gone) return; T.hid = document.hidden ? Date.now() : 0; abg(); if (!document.hidden) { tick(); h.state(!e.paused); hot(true); } }; document.addEventListener('visibilitychange', T.vis);
   T.pause = () => { T.user = true; e.pause(); }; T.resume = () => { T.user = false; abg(); return e.play(); }; T.seek = t => { e.currentTime = t; };
   T.stop = () => { T.gone = true; T.u = ''; clearInterval(iv); document.removeEventListener('visibilitychange', T.vis); e.pause(); e.removeAttribute('src'); e.load(); e.remove(); };
 }
-SH.alog = () => h2('Журнал звука') + `<p class="t13 sec" style="margin:0 4px 10px">Если чтение снова остановится, пришли скриншот этого списка.</p><div class="t15 num" style="margin:0 4px;line-height:1.7">${LS.get('alog', []).slice().reverse().map(esc).join('<br>') || 'Пока пусто'}</div>`;
+LS.set('alog', null);
 try { if (LS.get('au')) { LS.set('au', null); caches.delete('vird-audio'); } } catch { }
 
 /* ---------- без интернета ---------- */
@@ -60,7 +58,7 @@ Object.assign(TX, {
 });
 const ofk = () => ['5', recid(), ...qset().tr, dl()].join();
 const O = { busy: null, n: 0, of: 0, stop: false };
-const canOff = () => 'caches' in window && !!navigator.serviceWorker?.controller, otexts = () => [...new Set(['meta', 'ar', 'mushaf', 'm4', 't_' + RD[recid()][1], 'fast', 'six', 'dua', 'dua_ru', 'dua_' + dl(), ...qset().tr])].map(k => 'q/' + k + '.json').concat(['font/amiri-quran.woff2'], [...new Set(Object.values(DA))].map(n => `az/${n}.mp3`), dayahs());
+const canOff = () => 'caches' in window && !!navigator.serviceWorker?.controller, otexts = () => [...new Set(['meta', 'ar', 'mushaf', 'm4', 't_' + RD[recid()][1], 'fast', 'six', 'dua', 'dua_ru', 'dua_' + dl(), ...qset().tr])].map(k => 'q/' + k + '.json').concat(['font/amiri-quran.woff2'], [...RPH].map(k => `img/r-${k}.webp`), [...new Set(Object.values(DA))].map(n => `az/${n}.mp3`), dayahs());
 SH.off = () => {
   const g = got(recid()), tx = LS.get('ofx') === ofk(), row = (i, title, sub, right) => `<div class="li" style="padding:6px 4px">${ic(i, 22)}<span class="g"><span class="t17m" style="display:block">${title}</span>${sub ? `<span class="t13 sec" style="display:block">${sub}</span>` : ''}</span>${right}</div>`, bt = (a, x, c = '') => `<button class="chip ${c}" data-a="${a}">${x}</button>`, ok = `<span class="acc" role="img" aria-label="${t('o_ok')}">${ic('check', 22, 2.4)}</span>`, pr = () => `<span class="t15b acc num" id="opr">${O.n} / ${O.of}</span>`;
   if (!Q.m || !Q.tm || !D.b) { Promise.all([Q.m || qget('meta').then(m => { Q.m = m; }), tload(), D.b || qget('dua').then(b => { D.b = b; })]).then(() => { if (S.sheet === 'off') rs(); }).catch(() => { }); return h2(t('o_t')) + loadr; }
