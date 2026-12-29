@@ -5,26 +5,42 @@ const p3 = n => String(n).padStart(3, '0'), recid = () => RD[qset().rec] ? qset(
 const surl = s => { const f = RD[recid()][0]; return got(recid())[s] ? `au/${f}/${p3(s)}.mp3` : `${AU}${f}/r1/${p3(s)}.mp3`; }, smb = s => Q.tm ? Math.max(1, Math.round(Q.tm[s - 1].at(-1) * RD[recid()][2] / 8000)) : 0;
 /* метки времени: сотые доли секунды, каждая следующая от предыдущей; последняя это конец суры */
 async function tload() { const n = RD[recid()][1]; if (Q.tmn === n) return; const T = await qget('t_' + n); Q.tm = T.map(d => { let x = 0; return d.map(v => (x += v) / 100); }); Q.tmn = n; }
+/* iPhone играет при погашенном экране, только если программа заявила, что это музыка, а не звук страницы */
+const abg = () => { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { } };
+const mkau = () => { const e = document.createElement('audio'); e.setAttribute('playsinline', ''); e.preload = 'auto'; e.hidden = true; document.body.append(e); return e; };
+/* журнал звука: последние события, чтобы понять, почему телефон остановил чтение */
+const alog = (x, e) => { const l = LS.get('alog', []); l.push(new Date().toTimeString().slice(0, 8) + ' ' + x + (e ? ' ' + Math.floor(e.currentTime) + 'с' : '') + (document.hidden ? ' экран погашен' : '')); LS.set('alog', l.slice(-40)); };
 function Reel(h) {
-  const T = this, e = T.e = new Audio(); e.preload = 'auto'; T.gone = true; T.s = T.a = 0; T.u = ''; T.want = null; T.rep = null; let iv = 0;
+  const T = this, e = T.e = mkau(); T.gone = true; T.s = T.a = 0; T.u = ''; T.want = null; T.rep = null; T.user = false; let iv = 0, was = 0, tries = 0;
   T.play = (s, a, rep) => {
-    const t0 = a === 1 && !rep ? 0 : Q.tm[s - 1][a - 1], u = surl(s); T.gone = false; T.s = s; T.a = a; T.rep = rep || null;
+    const t0 = a === 1 && !rep ? 0 : Q.tm[s - 1][a - 1], u = surl(s); T.gone = false; T.user = false; T.s = s; T.a = a; T.rep = rep || null; was = 0; e.loop = !!(rep || h.next(s)); abg();
     if (T.u !== u) { T.u = u; T.want = t0; e.src = u + (t0 ? '#t=' + t0 : ''); } else if (e.readyState > 0) { T.want = null; e.currentTime = t0; } else T.want = t0;
-    e.play().catch(x => { if (x.name === 'NotAllowedError') h.stop(); });
+    e.play().catch(x => { alog('отказ ' + x.name, e); if (x.name === 'NotAllowedError') h.stop(); });
   };
   const put = () => { if (T.want == null) return; const w = T.want; T.want = null; if (Math.abs(e.currentTime - w) > .2) e.currentTime = w; };
+  const over = () => { if (T.rep) { if (--T.rep.n > 0) { e.currentTime = Q.tm[T.s - 1][T.a - 1]; return; } T.rep = null; T.gone = true; e.pause(); h.end(); return; } const n = h.next(T.s); if (n) { T.play(n, 1); h.on(n, 1); } else { T.gone = true; e.pause(); h.end(); } };
   const tick = () => {
-    if (T.gone || T.want != null || e.seeking || !Q.tm) return; const t = e.currentTime, L = Q.tm[T.s - 1], r = T.rep;
-    if (r) { if (t >= L[T.a] - .05) { if (--r.n > 0) e.currentTime = L[T.a - 1]; else { T.rep = null; T.gone = true; e.pause(); h.end(); } } return; }
+    if (T.gone || T.want != null || e.seeking || !Q.tm) return; const t = e.currentTime, L = Q.tm[T.s - 1];
+    if (T.rep) { if (t >= L[T.a] - .05 || (was > t + 1 && t < 1)) { was = 0; over(); } else was = t; return; }
+    /* конец суры: запись закольцована и событие «конец» не наступает, иначе iPhone закрыл бы звук и не дал начать следующую суру */
+    if (e.loop && was > e.duration - 3 && t < 2) { was = 0; over(); return; } was = t;
     let a = T.a; while (a < L.length - 1 && t >= L[a] - .03) a++; while (a > 1 && t < L[a - 1] - .4) a--; if (a !== T.a) { T.a = a; h.on(T.s, a); }
   };
-  e.addEventListener('loadedmetadata', put); e.addEventListener('timeupdate', tick);
-  e.addEventListener('playing', () => { put(); clearInterval(iv); iv = setInterval(tick, 50); h.state(true); });
-  e.addEventListener('pause', () => { clearInterval(iv); if (!T.gone && !e.ended) h.state(false); });
-  e.addEventListener('ended', () => { clearInterval(iv); if (T.gone) return; if (T.rep && --T.rep.n > 0) { e.currentTime = Q.tm[T.s - 1][T.a - 1]; e.play().catch(() => { }); return; } const n = T.rep ? 0 : h.next(T.s); T.rep = null; if (n) { T.play(n, 1); h.on(n, 1); } else { T.gone = true; h.end(); } });
-  e.addEventListener('error', () => { if (!T.u) return; T.u = ''; T.gone = true; h.err(); });
-  T.pause = () => e.pause(); T.resume = () => e.play(); T.stop = () => { T.gone = true; T.u = ''; clearInterval(iv); e.pause(); e.removeAttribute('src'); e.load(); };
+  T.pos = () => { try { if (e.duration > 0 && isFinite(e.duration)) navigator.mediaSession.setPositionState({ duration: e.duration, playbackRate: 1, position: Math.min(e.duration, e.currentTime) }); } catch { } };
+  e.addEventListener('loadedmetadata', put); e.addEventListener('timeupdate', tick); e.addEventListener('seeked', () => T.pos());
+  e.addEventListener('playing', () => { put(); tries = 0; clearInterval(iv); iv = setInterval(tick, 50); alog('играет', e); h.state(true); T.pos(); });
+  e.addEventListener('pause', () => {
+    clearInterval(iv); if (T.gone || e.ended) return; alog(T.user ? 'пауза' : 'остановил телефон', e);
+    /* экран погас, и телефон сам остановил чтение: продолжаем. Звонок и другие программы не перебиваем */
+    if (!T.user && T.hid && Date.now() - T.hid < 4000 && tries++ < 3) { abg(); setTimeout(() => { if (!T.gone && !T.user && e.paused) e.play().catch(x => { alog('отказ ' + x.name, e); h.state(false); }); }, 80 * tries); return; } h.state(false);
+  });
+  e.addEventListener('ended', () => { clearInterval(iv); if (!T.gone) over(); }); for (const k of ['stalled', 'waiting']) e.addEventListener(k, () => { if (document.hidden) alog(k === 'stalled' ? 'нет данных' : 'ждёт загрузки', e); });
+  e.addEventListener('error', () => { if (!T.u) return; alog('ошибка ' + e.error?.code, e); T.u = ''; T.gone = true; h.err(); });
+  T.vis = () => { if (T.gone) return; T.hid = document.hidden ? Date.now() : 0; abg(); alog(document.hidden ? 'экран погас' : 'экран включён', e); if (!document.hidden) { tick(); h.state(!e.paused); hot(true); } }; document.addEventListener('visibilitychange', T.vis);
+  T.pause = () => { T.user = true; e.pause(); }; T.resume = () => { T.user = false; abg(); return e.play(); }; T.seek = t => { e.currentTime = t; };
+  T.stop = () => { T.gone = true; T.u = ''; clearInterval(iv); document.removeEventListener('visibilitychange', T.vis); e.pause(); e.removeAttribute('src'); e.load(); e.remove(); };
 }
+SH.alog = () => h2('Журнал звука') + `<p class="t13 sec" style="margin:0 4px 10px">Если чтение снова остановится, пришли скриншот этого списка.</p><div class="t15 num" style="margin:0 4px;line-height:1.7">${LS.get('alog', []).slice().reverse().map(esc).join('<br>') || 'Пока пусто'}</div>`;
 try { if (LS.get('au')) { LS.set('au', null); caches.delete('vird-audio'); } } catch { }
 
 /* ---------- без интернета ---------- */
@@ -84,7 +100,7 @@ const dsnd = k => D.b.i[k].q || DA[k] ? `<button class="chip dpl" data-a="dpl|${
 function dmarks() { document.querySelectorAll('.dpl').forEach(b => { b.outerHTML = dsnd(b.dataset.a.split('|')[1]); }); }
 function dstop() { if (!DU.k) return; DU.k = null; DU.e.pause(); dmarks(); }
 A.dpl = async k => {
-  if (DU.k === k) { dstop(); return; } const e = DU.e ??= new Audio(), bad = () => { if (DU.k !== k) return; dstop(); toast(t('q_noaud')); }; DU.k = k; dmarks(); e.onended = dstop; e.ontimeupdate = e.onloadedmetadata = null;
+  if (DU.k === k) { dstop(); return; } const e = DU.e ??= mkau(), bad = () => { if (DU.k !== k) return; dstop(); toast(t('q_noaud')); }; DU.k = k; abg(); dmarks(); e.onended = dstop; e.ontimeupdate = e.onloadedmetadata = null;
   if (DA[k]) { e.src = `az/${DA[k]}.mp3`; e.play().catch(bad); return; }
   const seg = n => { const x = D.b.i[k].q[n]; if (DU.k !== k) return; if (!x) { dstop(); return; } const [s, a, b] = x, L = Q.tm[s - 1], t0 = a === 1 ? 0 : L[a - 1], t1 = b < L.length - 1 ? L[b] : Infinity; let go = false;
     e.src = surl(s) + (t0 ? '#t=' + t0 : ''); e.onloadedmetadata = () => { if (Math.abs(e.currentTime - t0) > .2) e.currentTime = t0; go = true; }; e.ontimeupdate = () => { if (go && !e.seeking && e.currentTime >= t1 - .1) { go = false; seg(n + 1); } }; e.onended = () => seg(n + 1); e.play().catch(x => { if (x?.name !== 'AbortError') bad(); }); };
