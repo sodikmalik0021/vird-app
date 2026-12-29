@@ -1,25 +1,28 @@
 /* Живой фон: настоящие снимки одной мечети, сведённые по времени суток и погоде.
    Небо движется облаками, вода рябит, идёт дождь или снег. Снимки грузятся только нужные. */
 (function () {
-  var PW = 1016, PH = 2040, N = ['dawn', 'sunrise', 'day', 'golden', 'sunset', 'night', 'rain', 'snow'];
+  var PW = 1016, PH = 2040, N = ['dawn', 'sunrise', 'day', 'golden', 'sunset', 'night', 'rain', 'snow', 'w-dawn', 'w-sunrise', 'w-day', 'w-golden', 'w-sunset', 'w-night'];
   var TOP = { dawn: [62, 112, 170], sunrise: [177, 176, 192], day: [50, 114, 171], golden: [130, 146, 165], sunset: [93, 87, 116], night: [8, 15, 27], rain: [199, 207, 217], snow: [213, 221, 231] };
+  ['dawn', 'sunrise', 'day', 'golden', 'sunset', 'night'].forEach(function (k) { TOP['w-' + k] = TOP[k]; });
   var TINT = { dawn: [118, 134, 172], sunrise: [255, 222, 208], day: [255, 255, 255], golden: [255, 232, 196], sunset: [216, 150, 146], night: [46, 58, 84], rain: [150, 160, 172], snow: [222, 227, 234] };
+  ['dawn', 'sunrise', 'day', 'golden', 'sunset', 'night'].forEach(function (k) { TINT['w-' + k] = TINT[k]; });
   var KEY = [[0, 'night'], [6.75, 'night'], [6.9, 'dawn'], [7.95, 'dawn'], [8.3, 'sunrise'], [9.4, 'sunrise'], [10.8, 'day'], [14.7, 'day'], [16.1, 'golden'], [17.1, 'golden'], [17.7, 'sunset'], [18.85, 'sunset'], [19, 'night'], [24, 'night']];
   var sm = function (a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   function day(h) { return sm(7.1, 8.9, h) * (1 - sm(17.3, 18.9, h)); }
-  function weights(h, w) {
+  // зимой те же часы, но двор, купол и горы в снегу; пасмурное небо берётся со снежного снимка
+  function weights(h, w, win) {
     h = ((h % 24) + 24) % 24; var o = {}, i = 0, add = function (k, v) { if (v > 0.002) o[k] = (o[k] || 0) + v; };
     while (i < KEY.length - 2 && KEY[i + 1][0] <= h) i++;
-    var t = sm(KEY[i][0], KEY[i + 1][0], h), D = day(h), grey = { clouds: 0.3 * D, rain: D, storm: D, fog: D }[w] || 0;
+    var t = sm(KEY[i][0], KEY[i + 1][0], h), D = day(h), P = win ? 'w-' : '', grey = { clouds: 0.3 * D, rain: D, storm: D, fog: D }[w] || 0;
     if (w === 'snow') { add('snow', 1); return o; }
-    add(KEY[i][1], (1 - t) * (1 - grey)); add(KEY[i + 1][1], t * (1 - grey)); add('rain', grey); return o;
+    add(P + KEY[i][1], (1 - t) * (1 - grey)); add(P + KEY[i + 1][1], t * (1 - grey)); add(win ? 'snow' : 'rain', grey); return o;
   }
   function mix(w, tab) { var r = [0, 0, 0], s = 0, k; for (k in w) { s += w[k]; for (var j = 0; j < 3; j++) r[j] += tab[k][j] * w[k]; } return r.map(function (x) { return x / s; }); }
   function lum(c) { var f = function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); }
-  var GND = { dawn: [70, 85, 110], sunrise: [186, 162, 152], day: [186, 176, 160], golden: [166, 138, 106], sunset: [98, 80, 92], night: [48, 38, 30], rain: [118, 110, 102], snow: [214, 218, 222] };
-  function look(h, w) {
-    var c = mix(weights(h, w), TOP), D = day(h), k = w === 'snow' ? 0.2 + 0.8 * D : w === 'storm' ? 0.62 : 1; c = c.map(function (x) { return x * k; });
-    return { dark: lum(c) > 0.23, D: D, rgb: c.map(Math.round), gnd: mix(weights(h, w), GND).map(Math.round) };
+  var GND = { dawn: [70, 85, 110], sunrise: [186, 162, 152], day: [186, 176, 160], golden: [166, 138, 106], sunset: [98, 80, 92], night: [48, 38, 30], rain: [118, 110, 102], snow: [214, 218, 222], 'w-dawn': [84, 107, 141], 'w-sunrise': [150, 146, 158], 'w-day': [205, 207, 207], 'w-golden': [150, 136, 122], 'w-sunset': [131, 119, 131], 'w-night': [65, 61, 60] };
+  function look(h, w, win) {
+    var c = mix(weights(h, w, win), TOP), D = day(h), k = w === 'snow' ? 0.2 + 0.8 * D : w === 'storm' ? 0.62 : 1; c = c.map(function (x) { return x * k; });
+    return { dark: lum(c) > 0.23, D: D, rgb: c.map(Math.round), gnd: mix(weights(h, w, win), GND).map(Math.round) };
   }
   var POOL = [[300, 1655], [716, 1655], [880, 1825], [150, 1825]];
   var FOOT = 1592, EX = 74; // низ здания на снимке и запас по бокам (зеркальное продолжение стен)
@@ -60,14 +63,14 @@
     }
     function pool(c) { c.beginPath(); POOL.forEach(function (p, j) { c[j ? 'lineTo' : 'moveTo'](px(p[0]), py(p[1])); }); c.closePath(); }
     this.draw = function (T, dt) {
-      size(); var s = get(), h = ((s.hour % 24) + 24) % 24, w = s.weather || 'clear', D0 = day(h), tw = weights(h, w), k, f = cur ? 1 - Math.exp(-dt * 3.2) : 1, nt = 1 - D0;
+      size(); var s = get(), h = ((s.hour % 24) + 24) % 24, w = s.weather || 'clear', D0 = day(h), win = !!s.win, wn = win ? 'w-night' : 'night', tw = weights(h, w, win), k, f = cur ? 1 - Math.exp(-dt * 3.2) : 1, nt = 1 - D0;
       if (!cur) cur = {}; N.forEach(function (n) { cur[n] = (cur[n] || 0) + ((tw[n] || 0) - (cur[n] || 0)) * f; });
       var tg = { rain: w === 'rain' ? 0.75 : w === 'storm' ? 1 : 0, snow: w === 'snow' ? 1 : 0, fog: w === 'fog' ? 1 : 0, storm: w === 'storm' ? 1 : 0, cum: { clear: 0, clouds: 1, rain: 0.5, storm: 0.75, snow: 0.3, fog: 0.25 }[w], cir: { clear: 0.85, clouds: 0.5, rain: 0.2, storm: 0.1, snow: 0.2, fog: 0 }[w] };
       for (k in wx) wx[k] += (tg[k] - wx[k]) * f;
       g.setTransform(D, 0, 0, D, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = 'rgb(' + mix(tw, TOP).map(Math.round) + ')'; g.fillRect(0, 0, W, H);
       var acc = 0; N.forEach(function (n) { if (cur[n] > 0.003 && ok(need(n))) { acc += cur[n]; photo(g, n, Math.min(1, cur[n] / acc)); } });
       // снег ночью: синяя тень и тёплый свет окон с ночного снимка
-      if (cur.snow > 0.01 && nt > 0.02) { g.globalAlpha = cur.snow * nt; g.globalCompositeOperation = 'multiply'; g.fillStyle = '#26365c'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighten'; photo(g, 'night', cur.snow * nt); g.globalCompositeOperation = 'source-over'; }
+      if (cur.snow > 0.01 && nt > 0.02) { g.globalAlpha = cur.snow * nt; g.globalCompositeOperation = 'multiply'; g.fillStyle = '#26365c'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighten'; photo(g, wn, cur.snow * nt); g.globalCompositeOperation = 'source-over'; }
       if (wx.storm > 0.01) { g.globalAlpha = 0.42 * wx.storm; g.globalCompositeOperation = 'multiply'; g.fillStyle = '#3c4a60'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
       // облака только по небу, за куполом и минаретами
       if (ok(need('mask'))) {
@@ -80,7 +83,7 @@
         g.globalAlpha = nt > 0.6 ? 0.75 : 0.95; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(off, 0, 0, cv.width, cv.height); g.setTransform(D, 0, 0, D, 0, 0);
       }
       // мягкое сияние низкого солнца
-      var low = ((cur.golden || 0) + (cur.sunrise || 0)) * (0.2 + 0.05 * Math.sin(T * 0.6)); if (low > 0.01) { var r = g.createRadialGradient(-20, py(900), 0, -20, py(900), W * 1.15); r.addColorStop(0, 'rgba(255,214,150,' + low + ')'); r.addColorStop(1, 'rgba(255,214,150,0)'); g.globalAlpha = 1; g.globalCompositeOperation = 'screen'; g.fillStyle = r; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
+      var low = ((cur.golden || 0) + (cur.sunrise || 0) + (cur['w-golden'] || 0) + (cur['w-sunrise'] || 0)) * (0.2 + 0.05 * Math.sin(T * 0.6)); if (low > 0.01) { var r = g.createRadialGradient(-20, py(900), 0, -20, py(900), W * 1.15); r.addColorStop(0, 'rgba(255,214,150,' + low + ')'); r.addColorStop(1, 'rgba(255,214,150,0)'); g.globalAlpha = 1; g.globalCompositeOperation = 'screen'; g.fillStyle = r; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
       // рябь: ряды воды смещаются, ближе к нам сильнее
       if (wx.snow < 0.6 && !get().foot) {
         g.save(); pool(g); g.clip(); g.globalAlpha = 1; var y0 = py(1655), y1 = Math.min(H, py(1825)); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -89,7 +92,7 @@
         if (wx.rain > 0.05) { g.lineWidth = 0.7; g.strokeStyle = '#ffffff'; for (i = 0; i < rings.length; i++) { var R = rings[i]; R.t += dt * 1.5; if (R.t > 1) { R.t = 0; R.x = Math.random(); R.y = Math.random(); } var ry = 1600 + R.y * 400, z = 0.4 + R.y * 0.9, rx = R.x * PW; g.globalAlpha = (1 - R.t) * 0.5 * wx.rain; g.beginPath(); g.ellipse(px(rx), py(ry), (1 + R.t * 9) * z, (0.4 + R.t * 2.8) * z, 0, 0, 6.3); g.stroke(); } }
       }
       // живой свет ламп
-      var lamp = Math.max(cur.night || 0, (cur.dawn || 0) * 0.5, (cur.snow || 0) * nt); if (lamp > 0.05) { g.globalCompositeOperation = 'screen'; [[508, 1470, 200], [508, 1230, 150], [250, 1300, 90], [758, 1300, 90]].forEach(function (L, j) { var a = lamp * (0.14 + 0.05 * Math.sin(T * (1.7 + j * 0.31) + j * 2) + 0.03 * Math.sin(T * 5.3 + j)), r = g.createRadialGradient(px(L[0]), py(L[1]), 0, px(L[0]), py(L[1]), L[2] * K); r.addColorStop(0, 'rgba(255,184,96,' + a + ')'); r.addColorStop(1, 'rgba(255,184,96,0)'); g.globalAlpha = 1; g.fillStyle = r; g.fillRect(px(L[0] - L[2]), py(L[1] - L[2]), 2 * L[2] * K, 2 * L[2] * K); }); g.globalCompositeOperation = 'source-over'; }
+      var lamp = Math.max((cur.night || 0) + (cur['w-night'] || 0), ((cur.dawn || 0) + (cur['w-dawn'] || 0)) * 0.5, (cur.snow || 0) * nt); if (lamp > 0.05) { g.globalCompositeOperation = 'screen'; [[508, 1470, 200], [508, 1230, 150], [250, 1300, 90], [758, 1300, 90]].forEach(function (L, j) { var a = lamp * (0.14 + 0.05 * Math.sin(T * (1.7 + j * 0.31) + j * 2) + 0.03 * Math.sin(T * 5.3 + j)), r = g.createRadialGradient(px(L[0]), py(L[1]), 0, px(L[0]), py(L[1]), L[2] * K); r.addColorStop(0, 'rgba(255,184,96,' + a + ')'); r.addColorStop(1, 'rgba(255,184,96,0)'); g.globalAlpha = 1; g.fillStyle = r; g.fillRect(px(L[0] - L[2]), py(L[1] - L[2]), 2 * L[2] * K, 2 * L[2] * K); }); g.globalCompositeOperation = 'source-over'; }
       if (get().foot) { g.globalAlpha = 1; beyond(); }
       if (wx.fog > 0.01) {
         var fc = 'rgba(' + [214, 221, 227].map(function (v, j) { return Math.round(v * D0 + [52, 64, 84][j] * nt); }), F = g.createLinearGradient(0, py(500), 0, py(1750)); F.addColorStop(0, fc + ',.82)'); F.addColorStop(0.45, fc + ',.62)'); F.addColorStop(1, fc + ',.12)'); g.globalAlpha = wx.fog; g.fillStyle = F; g.fillRect(0, 0, W, H);
