@@ -1,31 +1,31 @@
-/* Звук: два проигрывателя по очереди. Пока один читает, второй уже загрузил следующий аят, поэтому между аятами нет ожидания. */
-function Duo(h) {
-  const T = this, mk = () => { const e = new Audio(); e.preload = 'auto'; e.addEventListener('ended', () => { if (T.cur === e && !T.gone) T.step(); }); e.addEventListener('timeupdate', () => { if (T.cur === e) T.near(e); }); e.addEventListener('error', () => { if (T.cur === e && T.tr && e.getAttribute('src')) T.fail(); else e.bad = true; }); return e; };
-  T.cur = mk(); T.sp = mk(); T.tr = T.nx = null; T.tm = 0; T.open = false;
-  const src = (e, u) => { e.bad = false; e.u = u; e.src = u; };
-  T.play = (tr, tap) => {
-    clearTimeout(T.tm); T.tm = 0; T.gone = false; T.alt = false; const was = T.cur;
-    if (T.sp.u === tr.u && !T.sp.bad) { T.cur = T.sp; T.sp = was; if (tap) was.pause(); if (T.cur.currentTime > 0) try { T.cur.currentTime = 0; } catch { } }
-    else { was.pause(); src(was, tr.u); }
-    T.tr = tr; const p = T.cur.play();
-    /* телефон разрешает звук каждому проигрывателю отдельно и только по касанию: открываем второй сразу */
-    if (tap && !T.open) { T.open = true; const s = T.sp; src(s, 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='); const q = s.play(); q?.then(() => { s.pause(); }).catch(() => { }).finally(() => T.prep()); }
-    else setTimeout(T.prep, was === T.sp && !tap ? 400 : 0);
-    p?.catch(e => { if (T.tr !== tr || e.name !== 'NotAllowedError') return; if (T.cur !== was && !T.once) { T.once = true; T.sp = T.cur; T.cur = was; src(was, tr.u); was.play().catch(() => h.stop()); } else h.stop(); });
+/* Звук: вся сура читается одним непрерывным файлом (mp3quran.net), а q/t_*.json знает, на какой секунде начинается каждый аят.
+   Поэтому между аятами нечего загружать и нет паузы, и чтение не прерывается при погашенном экране. */
+const AU = 'https://cdn.mp3quran.net/audio/', RD = { 'ar.alafasy': ['mishary-alafasy', 'alafasy', 128, 'Alafasy_64kbps'], 'ar.husary': ['mahmoud-husary', 'husary', 128, 'Husary_64kbps'], 'ar.abdurrahmaansudais': ['abdulrahman-sudais', 'sudais', 128, 'Abdurrahmaan_As-Sudais_64kbps'], 'ar.mahermuaiqly': ['maher-muaiqly', 'maher', 64, 'Maher_AlMuaiqly_64kbps'], 'ar.muhammadayyoub': ['muhammad-ayyub', 'ayyub', 96, 'Muhammad_Ayyoub_64kbps'], 'ar.shaatree': ['abubakr-shatri', 'shatri', 128, 'Abu_Bakr_Ash-Shaatree_64kbps'] };
+const p3 = n => String(n).padStart(3, '0'), recid = () => RD[qset().rec] ? qset().rec : 'ar.alafasy', got = r => LS.get('au2', {})[r] || {};
+const surl = s => { const f = RD[recid()][0]; return got(recid())[s] ? `au/${f}/${p3(s)}.mp3` : `${AU}${f}/r1/${p3(s)}.mp3`; }, smb = s => Q.tm ? Math.max(1, Math.round(Q.tm[s - 1].at(-1) * RD[recid()][2] / 8000)) : 0;
+/* метки времени: сотые доли секунды, каждая следующая от предыдущей; последняя это конец суры */
+async function tload() { const n = RD[recid()][1]; if (Q.tmn === n) return; const T = await qget('t_' + n); Q.tm = T.map(d => { let x = 0; return d.map(v => (x += v) / 100); }); Q.tmn = n; }
+function Reel(h) {
+  const T = this, e = T.e = new Audio(); e.preload = 'auto'; T.gone = true; T.s = T.a = 0; T.u = ''; T.want = null; T.rep = null; let iv = 0;
+  T.play = (s, a, rep) => {
+    const t0 = a === 1 && !rep ? 0 : Q.tm[s - 1][a - 1], u = surl(s); T.gone = false; T.s = s; T.a = a; T.rep = rep || null;
+    if (T.u !== u) { T.u = u; T.want = t0; e.src = u + (t0 ? '#t=' + t0 : ''); } else if (e.readyState > 0) { T.want = null; e.currentTime = t0; } else T.want = t0;
+    e.play().catch(x => { if (x.name === 'NotAllowedError') h.stop(); });
   };
-  T.prep = () => { if (!T.tr || T.gone) return; const n = h.next(); T.nx = n; if (n && T.sp.u !== n.u) { T.sp.pause(); src(T.sp, n.u); T.sp.load(); } };
-  /* следующий аят начинается ровно там, где закончился голос, а не там, где закончился файл */
-  T.near = e => { const left = e.duration - e.currentTime; if (!(left < .7) || T.tm || !T.nx || T.sp.u !== T.nx.u || T.sp.readyState < 3) return; T.tm = setTimeout(() => { if (T.cur === e && !e.paused) T.step(); else T.tm = 0; }, Math.max(0, (left - (T.tr.tail || .05)) * 1000)); };
-  T.step = () => { const n = h.next(); if (n) { h.on(n); T.play(n); } else { T.gone = true; h.end(); } };
-  T.fail = () => { if (T.tr.alt && !T.alt) { T.alt = true; src(T.cur, T.tr.alt); T.cur.play().catch(() => { }); } else h.err(); };
-  T.pause = () => { clearTimeout(T.tm); T.tm = 0; T.cur.pause(); T.sp.pause(); };
-  T.resume = () => T.cur.play();
-  T.stop = () => { T.gone = true; T.tr = T.nx = null; clearTimeout(T.tm); for (const e of [T.cur, T.sp]) { e.pause(); e.removeAttribute('src'); e.u = ''; e.load(); } };
+  const put = () => { if (T.want == null) return; const w = T.want; T.want = null; if (Math.abs(e.currentTime - w) > .2) e.currentTime = w; };
+  const tick = () => {
+    if (T.gone || T.want != null || e.seeking || !Q.tm) return; const t = e.currentTime, L = Q.tm[T.s - 1], r = T.rep;
+    if (r) { if (t >= L[T.a] - .05) { if (--r.n > 0) e.currentTime = L[T.a - 1]; else { T.rep = null; T.gone = true; e.pause(); h.end(); } } return; }
+    let a = T.a; while (a < L.length - 1 && t >= L[a] - .03) a++; while (a > 1 && t < L[a - 1] - .4) a--; if (a !== T.a) { T.a = a; h.on(T.s, a); }
+  };
+  e.addEventListener('loadedmetadata', put); e.addEventListener('timeupdate', tick);
+  e.addEventListener('playing', () => { put(); clearInterval(iv); iv = setInterval(tick, 50); h.state(true); });
+  e.addEventListener('pause', () => { clearInterval(iv); if (!T.gone && !e.ended) h.state(false); });
+  e.addEventListener('ended', () => { clearInterval(iv); if (T.gone) return; if (T.rep && --T.rep.n > 0) { e.currentTime = Q.tm[T.s - 1][T.a - 1]; e.play().catch(() => { }); return; } const n = T.rep ? 0 : h.next(T.s); T.rep = null; if (n) { T.play(n, 1); h.on(n, 1); } else { T.gone = true; h.end(); } });
+  e.addEventListener('error', () => { if (!T.u) return; T.u = ''; T.gone = true; h.err(); });
+  T.pause = () => e.pause(); T.resume = () => e.play(); T.stop = () => { T.gone = true; T.u = ''; clearInterval(iv); e.pause(); e.removeAttribute('src'); e.load(); };
 }
-/* папки чтецов на everyayah.com и сколько секунд тишины в конце файла (измерено) */
-const RD = { 'ar.alafasy': ['Alafasy_128kbps', .05, 'Alafasy_64kbps'], 'ar.husary': ['Husary_128kbps', .38, 'Husary_64kbps'], 'ar.abdurrahmaansudais': ['Abdurrahmaan_As-Sudais_192kbps', .05, 'Abdurrahmaan_As-Sudais_64kbps'], 'ar.mahermuaiqly': ['MaherAlMuaiqly128kbps', .05, 'Maher_AlMuaiqly_64kbps'], 'ar.muhammadayyoub': ['Muhammad_Ayyoub_128kbps', .15, 'Muhammad_Ayyoub_64kbps'], 'ar.shaatree': ['Abu_Bakr_Ash-Shaatree_128kbps', .05, 'Abu_Bakr_Ash-Shaatree_64kbps'] };
-const p3 = n => String(n).padStart(3, '0'), recid = () => RD[qset().rec] ? qset().rec : 'ar.alafasy', got = r => LS.get('au', {})[r] || {};
-const track = (s, a) => { const r = recid(), d = RD[r], f = p3(s) + p3(a) + '.mp3'; return { s, a, tail: d[1], u: got(r)[s] ? `au/${d[2]}/${f}` : `https://everyayah.com/data/${d[0]}/${f}`, alt: aurl(s, a) }; };
+try { if (LS.get('au')) { LS.set('au', null); caches.delete('vird-audio'); } } catch { }
 
 /* ---------- без интернета ---------- */
 Object.assign(TX, {
@@ -36,36 +36,59 @@ Object.assign(TX, {
   o_a: ['Звук Корана', 'Курандын үнү', 'Қуръон овози', 'Quran audio', 'صوت القرآن'],
   o_all: ['Скачать все суры', 'Бардык сүрөлөрдү жүктөө', 'Барча сураларни юклаш', 'Download all surahs', 'تنزيل كل السور'],
   o_stop: ['Остановить', 'Токтотуу', 'Тўхтатиш', 'Stop', 'إيقاف'],
+  o_mb: ['{n} МБ', '{n} МБ', '{n} МБ', '{n} MB', '{n} م.ب'],
   o_get: ['Скачать', 'Жүктөө', 'Юклаб олиш', 'Download', 'تنزيل'], o_ok: ['Скачано', 'Жүктөлдү', 'Юкланди', 'Downloaded', 'تم التنزيل'],
   o_del: ['Удалить', 'Өчүрүү', 'Ўчириш', 'Delete', 'حذف'],
   o_err: ['Не скачалось. Проверь интернет и место в телефоне.', 'Жүктөлгөн жок. Интернетти жана телефондогу орунду текшериңиз.', 'Юкланмади. Интернет ва телефондаги жойни текширинг.', 'Download failed. Check your internet and free space.', 'تعذر التنزيل. تحقق من الإنترنت والمساحة المتاحة.'],
   o_no: ['Этот браузер не умеет хранить файлы. Открой программу с главного экрана телефона.', 'Бул браузер файл сактай албайт. Программаны телефондун башкы экранынан ачыңыз.', 'Бу браузер файл сақлай олмайди. Дастурни телефоннинг бош экранидан очинг.', 'This browser cannot store files. Open the app from your home screen.', 'هذا المتصفح لا يحفظ الملفات. افتح التطبيق من الشاشة الرئيسية.']
 });
+const ofk = () => ['2', recid(), ...qset().tr, dl()].join();
 const O = { busy: null, n: 0, of: 0, stop: false };
-const canOff = () => 'caches' in window && !!navigator.serviceWorker?.controller, otexts = () => [...new Set(['meta', 'ar', 'mushaf', 'fast', 'dua', 'dua_ru', 'dua_' + dl(), ...qset().tr])].map(k => 'q/' + k + '.json').concat(['font/amiri-quran.woff2'], [...new Set(Object.values(DA))].map(n => `az/${n}.mp3`));
+const canOff = () => 'caches' in window && !!navigator.serviceWorker?.controller, otexts = () => [...new Set(['meta', 'ar', 'mushaf', 'm4', 't_' + RD[recid()][1], 'fast', 'dua', 'dua_ru', 'dua_' + dl(), ...qset().tr])].map(k => 'q/' + k + '.json').concat(['font/amiri-quran.woff2'], [...new Set(Object.values(DA))].map(n => `az/${n}.mp3`), dayahs());
 SH.off = () => {
-  const g = got(recid()), tx = LS.get('ofx') === qset().tr.join() + dl(), row = (i, title, sub, right) => `<div class="li" style="padding:6px 4px">${ic(i, 22)}<span class="g"><span class="t17m" style="display:block">${title}</span>${sub ? `<span class="t13 sec" style="display:block">${sub}</span>` : ''}</span>${right}</div>`, bt = (a, x, c = '') => `<button class="chip ${c}" data-a="${a}">${x}</button>`, ok = `<span class="acc" role="img" aria-label="${t('o_ok')}">${ic('check', 22, 2.4)}</span>`, pr = () => `<span class="t15b acc num" id="opr">${O.n} / ${O.of}</span>`;
-  if (!Q.m) { qget('meta').then(m => { Q.m = m; if (S.sheet === 'off') rs(); }).catch(() => { }); return h2(t('o_t')) + loadr; }
-  return h2(t('o_t'), t('o_s')) + (canOff() ? '' : `<p class="err" style="margin-bottom:8px">${t('o_no')}</p>`) + row('book-open', t('o_x'), t('o_xs'), O.busy === 'x' ? pr() : tx ? ok : bt('ofx', t('o_get'), 'acc')) + `<h3 class="t15b" style="margin:18px 4px 0">${t('o_a')}</h3><p class="t13 sec" style="margin:0 4px 6px">${recn(recid())}</p><button class="cta lt" data-a="${O.all ? 'ofstop' : 'ofall'}">${t(O.all ? 'o_stop' : 'o_all')}</button>` + Q.m.s.map((x, i) => { const s = i + 1; return `<div class="li" style="padding:4px"><span class="av num" style="width:36px;height:36px;font-size:13px;border-radius:12px">${s}</span><span class="g t17m">${sn(s)}</span>${O.busy === s ? pr() : g[s] ? `<button class="chip" data-a="ofdel|${s}" aria-label="${t('o_del')}: ${sn(s)}">${ic('check', 18, 2.4)}${ic('trash-2', 17)}</button>` : `<button class="chip acc" data-a="ofs|${s}" aria-label="${t('o_get')}: ${sn(s)}">${ic('download', 18)}</button>`}</div>`; }).join('');
+  const g = got(recid()), tx = LS.get('ofx') === ofk(), row = (i, title, sub, right) => `<div class="li" style="padding:6px 4px">${ic(i, 22)}<span class="g"><span class="t17m" style="display:block">${title}</span>${sub ? `<span class="t13 sec" style="display:block">${sub}</span>` : ''}</span>${right}</div>`, bt = (a, x, c = '') => `<button class="chip ${c}" data-a="${a}">${x}</button>`, ok = `<span class="acc" role="img" aria-label="${t('o_ok')}">${ic('check', 22, 2.4)}</span>`, pr = () => `<span class="t15b acc num" id="opr">${O.n} / ${O.of}</span>`;
+  if (!Q.m || !Q.tm || !D.b) { Promise.all([Q.m || qget('meta').then(m => { Q.m = m; }), tload(), D.b || qget('dua').then(b => { D.b = b; })]).then(() => { if (S.sheet === 'off') rs(); }).catch(() => { }); return h2(t('o_t')) + loadr; }
+  return h2(t('o_t'), t('o_s')) + (canOff() ? '' : `<p class="err" style="margin-bottom:8px">${t('o_no')}</p>`) + row('book-open', t('o_x'), t('o_xs'), O.busy === 'x' ? pr() : tx ? ok : bt('ofx', t('o_get'), 'acc')) + `<h3 class="t15b" style="margin:18px 4px 0">${t('o_a')}</h3><p class="t13 sec" style="margin:0 4px 6px">${recn(recid())}</p><button class="cta lt" data-a="${O.all ? 'ofstop' : 'ofall'}">${t(O.all ? 'o_stop' : 'o_all')}</button>` + Q.m.s.map((x, i) => { const s = i + 1; return `<div class="li" style="padding:4px"><span class="av num" style="width:36px;height:36px;font-size:13px;border-radius:12px">${s}</span><span class="g"><span class="t17m" style="display:block">${sn(s)}</span><span class="t13 sec num">${t('o_mb', { n: g[s] || smb(s) })}</span></span>${O.busy === s ? pr() : g[s] ? `<button class="chip" data-a="ofdel|${s}" aria-label="${t('o_del')}: ${sn(s)}">${ic('check', 18, 2.4)}${ic('trash-2', 17)}</button>` : `<button class="chip acc" data-a="ofs|${s}" aria-label="${t('o_get')}: ${sn(s)}">${ic('download', 18)}</button>`}</div>`; }).join('');
 };
 const oprog = () => { const e = $('#opr'); if (e) e.textContent = O.n + ' / ' + O.of; };
 /* по шесть файлов сразу; при обрыве скачанное остаётся, продолжится с того же места */
 async function grab(cache, list) { const c = await caches.open(cache); O.n = 0; O.of = list.length; let i = 0, bad = null; await Promise.all(Array.from({ length: 6 }, async () => { while (i < list.length && !bad && !O.stop) { const [key, url] = list[i++]; try { if (!await c.match(key)) { const r = await fetch(url); if (r.status !== 200) throw 0; await c.put(key, r); } O.n++; oprog(); } catch (e) { bad = e || 1; } } })); if (bad) throw bad; return !O.stop; }
-async function gsura(s) { const r = recid(), d = RD[r][2], n = Q.m.s[s - 1][2]; O.busy = s; rs(); const ok = await grab('vird-audio', Array.from({ length: n }, (_, i) => { const f = p3(s) + p3(i + 1) + '.mp3'; return [`au/${d}/${f}`, `https://everyayah.com/data/${d}/${f}`]; })); if (ok) { const a = LS.get('au', {}); (a[r] ??= {})[s] = 1; LS.set('au', a); } return ok; }
+async function gsura(s) {
+  const r = recid(), f = RD[r][0]; O.busy = s; O.n = 0; O.of = smb(s); rs(); const x = await fetch(`${AU}${f}/r1/${p3(s)}.mp3`); if (x.status !== 200) throw 0; let n = 0, body = x.body;
+  if (body?.getReader && window.ReadableStream) { const d = body.getReader(); body = new ReadableStream({ async pull(c) { if (O.stop) { d.cancel(); c.error(0); return; } const { done, value } = await d.read(); if (done) { c.close(); return; } n += value.length; O.n = Math.round(n / 1e6); oprog(); c.enqueue(value); } }); }
+  const c = await caches.open('vird-surah'), k = `au/${f}/${p3(s)}.mp3`; try { await c.put(k, new Response(body, { headers: { 'Content-Type': 'audio/mpeg' } })); } catch (e) { await c.delete(k); if (O.stop) return false; throw e; }
+  const a = LS.get('au2', {}); (a[r] ??= {})[s] = Math.max(1, Math.round(n / 1e6) || smb(s)); LS.set('au2', a); return true;
+}
 const off = async f => { if (O.busy) return; if (!canOff()) { toast(t('o_no'), 5000); return; } O.stop = false; try { navigator.storage?.persist?.(); } catch { } try { await f(); } catch { toast(t('o_err'), 5000); } O.busy = null; O.all = false; if (S.sheet === 'off') rs(); };
 Object.assign(A, {
-  ofx: () => off(async () => { O.busy = 'x'; rs(); if (await grab('vird-app-pics-6', otexts().map(u => [u, u]))) { LS.set('ofx', qset().tr.join() + dl()); toast(t('o_ok')); } }),
+  ofx: () => off(async () => { O.busy = 'x'; rs(); if (await grab('vird-app-pics-6', otexts().map(u => [u, u]))) { LS.set('ofx', ofk()); toast(t('o_ok')); } }),
   ofs: s => off(() => gsura(+s)), ofall: () => off(async () => { O.all = true; for (let s = 1; s <= 114 && !O.stop; s++) if (!got(recid())[s]) await gsura(s); }), ofstop: () => { O.stop = true; },
-  ofdel: async s => { const r = recid(), d = RD[r][2], a = LS.get('au', {}); delete a[r]?.[s]; LS.set('au', a); rs(); const c = await caches.open('vird-audio'); for (let i = 1; i <= Q.m.s[s - 1][2]; i++) await c.delete(`au/${d}/${p3(s)}${p3(i)}.mp3`); }
+  ofdel: async s => { const r = recid(), a = LS.get('au2', {}); delete a[r]?.[s]; LS.set('au2', a); rs(); (await caches.open('vird-surah')).delete(`au/${RD[r][0]}/${p3(s)}.mp3`); }
 });
 
 /* ---------- звук в азкарах ---------- */
 /* записи «Хисн аль-муслим», чтец Хамад ад-Дурейхим; только там, где слова записи совпадают с текстом. Аяты читает выбранный чтец. */
 const DA = { 3518: 59, 5882: 108, 3504: 16, 5431: 180, 4828: 181, 10110: 184, 5932: 216, 5473: 126, 5141: 122 };
 Object.assign(TX, { d_play: ['Слушать', 'Угуу', 'Тинглаш', 'Listen', 'استماع'], d_by: ['Чтец дуа: Хамад ад-Дурейхим, «Хисн аль-муслим».', 'Дубаларды окуган: Хамад ад-Дурейхим, «Хисн аль-муслим».', 'Дуоларни ўқиган: Ҳамад ад-Дурайҳим, «Ҳисн ал-муслим».', 'Dua recordings: Hamad al-Duraihim, Hisn al-Muslim.', 'تسجيل الأدعية: حمد الدريهم، حصن المسلم.'] });
-const DU = { k: null, d: null, l: [], i: 0 };
-const dlist = k => { const e = D.b.i[k]; if (e.q) return e.q.flatMap(([s, a, b]) => [...(s !== 2 ? [track(1, 1)] : []), ...Array.from({ length: b - a + 1 }, (_, i) => track(s, a + i))]); return DA[k] ? [{ u: `az/${DA[k]}.mp3`, tail: .1 }] : []; };
+const DU = { k: null, e: null, b: {} };
+/* аяты для азкаров склеиваются в один файл, поэтому тоже звучат без пауз */
+const aya = (s, a) => `https://everyayah.com/data/${RD[recid()][3]}/${p3(s)}${p3(a)}.mp3`, dlist = k => D.b.i[k].q.flatMap(([s, a, b]) => [...(s !== 2 ? [aya(1, 1)] : []), ...Array.from({ length: b - a + 1 }, (_, i) => aya(s, a + i))]), dayahs = () => D.b ? [...new Set(Object.keys(D.b.i).filter(k => D.b.i[k].q).flatMap(dlist))] : [];
+function frames(b) {
+  let u = new Uint8Array(b), i = 0, n = u.length; if (u[0] === 73 && u[1] === 68 && u[2] === 51) i = 10 + ((u[6] & 127) << 21 | (u[7] & 127) << 14 | (u[8] & 127) << 7 | u[9] & 127); while (i < n - 4 && !(u[i] === 255 && (u[i + 1] & 224) === 224)) i++;
+  if (u[n - 128] === 84 && u[n - 127] === 65 && u[n - 126] === 71) n -= 128; const h = String.fromCharCode(...u.subarray(i, i + 64));
+  if (/Xing|Info/.test(h)) { const v1 = (u[i + 1] >> 3 & 3) === 3, br = (v1 ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160])[u[i + 2] >> 4], sr = [44100, 48000, 32000][u[i + 2] >> 2 & 3] / (v1 ? 1 : 2); i += Math.floor((v1 ? 144e3 : 72e3) * br / sr) + (u[i + 2] >> 1 & 1); }
+  return u.subarray(i, n);
+}
+async function djoin(k) { const id = recid() + k; return DU.b[id] ??= URL.createObjectURL(new Blob(await Promise.all(dlist(k).map(async u => { const r = await caches?.match(u).catch(() => null) || await fetch(u); if (!r.ok) throw 0; return frames(await r.arrayBuffer()); })), { type: 'audio/mpeg' })); }
 const dsnd = k => D.b.i[k].q || DA[k] ? `<button class="chip dpl" data-a="dpl|${k}" aria-pressed="${DU.k === k}">${ic(DU.k === k ? 'pause' : 'play', 16, 2)}${t(DU.k === k ? 'q_pause' : 'd_play')}</button>` : '';
 function dmarks() { document.querySelectorAll('.dpl').forEach(b => { b.outerHTML = dsnd(b.dataset.a.split('|')[1]); }); }
-function dstop() { if (!DU.k) return; DU.d.stop(); DU.k = null; dmarks(); }
-A.dpl = k => { if (DU.k === k) { dstop(); return; } DU.d ??= new Duo({ next: () => DU.l[DU.i + 1] || null, on: () => { DU.i++; }, end: dstop, stop: dstop, err: () => { dstop(); toast(t('q_noaud')); } }); DU.k = k; DU.l = dlist(k); DU.i = 0; DU.d.play(DU.l[0], true); dmarks(); };
+function dstop() { if (!DU.k) return; DU.k = null; DU.e.pause(); dmarks(); }
+A.dpl = async k => {
+  if (DU.k === k) { dstop(); return; } const e = DU.e ??= new Audio(), bad = () => { if (DU.k !== k) return; dstop(); toast(t('q_noaud')); }; DU.k = k; dmarks(); e.onended = dstop; e.ontimeupdate = e.onloadedmetadata = null;
+  if (DA[k]) { e.src = `az/${DA[k]}.mp3`; e.play().catch(bad); return; }
+  const seg = n => { const x = D.b.i[k].q[n]; if (DU.k !== k) return; if (!x) { dstop(); return; } const [s, a, b] = x, L = Q.tm[s - 1], t0 = a === 1 ? 0 : L[a - 1], t1 = b < L.length - 1 ? L[b] : Infinity; let go = false;
+    e.src = surl(s) + (t0 ? '#t=' + t0 : ''); e.onloadedmetadata = () => { if (Math.abs(e.currentTime - t0) > .2) e.currentTime = t0; go = true; }; e.ontimeupdate = () => { if (go && !e.seeking && e.currentTime >= t1 - .1) { go = false; seg(n + 1); } }; e.onended = () => seg(n + 1); e.play().catch(x => { if (x?.name !== 'AbortError') bad(); }); };
+  if (Q.tm && navigator.onLine !== false) { seg(0); return; }
+  /* без интернета аяты берутся из скачанного: касание разрешает звук сразу, а сам файл подставим, когда соберётся */
+  e.onended = e.ontimeupdate = e.onloadedmetadata = null; e.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; e.play().catch(() => { }); try { const u = await djoin(k); if (DU.k !== k) return; e.src = u; e.onended = dstop; await e.play(); } catch (x) { if (x?.name !== 'AbortError') bad(); }
+};
