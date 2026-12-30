@@ -22,11 +22,17 @@ const mon = m => lx() ? lx().mon[m] : LG === 'uzl' ? MONL[m] : MON[m], fdate = d
 const msg = e => t(TX['e_' + e?.code] ? 'e_' + e.code : 'e_err'), money = (n, g) => num(n) + '\u00a0' + (g?.pay?.cur || (/Tashkent|Samarkand/.test(TZ0) ? 'сўм' : 'сом'));
 
 /* ---------- сервер ---------- */
+/* запросы, которые можно безопасно повторить: на слабой связи пробуем до трёх раз */
+const RT = ['vp_register', 'vp_login', 'vp_state', 'vp_month', 'vp_kv_get', 'vp_kv_set', 'vp_merge_day', 'vp_push_pub'];
 async function rpc(fn, p = {}) {
-  let r; const c = new AbortController(), tm = setTimeout(() => c.abort(), 15000);
-  try { r = await fetch(API + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(p), signal: c.signal }); } catch { throw { code: 'net' }; } finally { clearTimeout(tm); }
+  let r, n = 0;
+  while (!r) {
+    const c = new AbortController(), tm = setTimeout(() => c.abort(), RT.includes(fn) ? 9000 + n * 3000 : 15000);
+    try { r = await fetch(API + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(p), signal: c.signal }); } catch { if (!RT.includes(fn) || ++n > 2 || navigator.onLine === false) throw { code: 'net' }; } finally { clearTimeout(tm); }
+    if (!r) await new Promise(z => setTimeout(z, n * 900));
+  }
   const b = await r.json().catch(() => null);
-  if (!r.ok) { const m = b?.message; if (m === 'auth' && S.tok) { drop(); toast(t('e_auth')); } throw { code: TX['e_' + m] ? m : r.status === 404 ? 'wait' : r.status >= 500 ? 'net' : 'err' }; }
+  if (!r.ok) { const m = b?.message; if (m === 'auth' && S.tok) { drop(); toast(t('e_auth')); } throw { code: TX['e_' + m] ? m : r.status === 404 ? 'wait' : r.status >= 500 ? 'net' : 'err', n }; }
   if (b?.error) throw { code: b.error }; return b;
 }
 /* без аккаунта всё лежит в телефоне: S.gst отвечает вместо сервера (day.js) */
@@ -368,7 +374,14 @@ async function pushOn() {
 const ph = v => { let d = v.replace(/\D/g, ''); if (/^9960\d{9}$/.test(d)) d = '996' + d.slice(4); return d; };
 const F = {
   login: async f => { S.ph = f.ph; await gflush(); S.tok = (await rpc('vp_login', { p_phone: ph(f.ph), p_pass: f.pw })).token; LS.set('tok', S.tok); await entered(); },
-  register: async f => { S.ph = f.ph; await gflush(); const wg = !!S.gst, r = await rpc('vp_register', { p_phone: ph(f.ph), p_name: f.nm, p_pass: f.pw, p_lang: LG, p_tz: cp(cty()).tz }); S.tok = r.token; if (wg) { S.gst.nu = 1; gsave(); } LS.set('tok', S.tok); await load(); S.rc = r.recovery; S.fresh = !wg; S.wg = wg; S.scr = 'code'; render(); },
+  register: async f => { S.ph = f.ph; await gflush(); const wg = !!S.gst, q = { p_phone: ph(f.ph), p_pass: f.pw }; let r;
+    try { r = await rpc('vp_register', { ...q, p_name: f.nm, p_lang: LG, p_tz: cp(cty()).tz }); } catch (x) {
+      if (x.code === 'net') S.rp = q.p_phone; if (x.code !== 'taken') throw x;
+      /* номер занят: либо ответ на первую попытку потерялся, либо это его же старый аккаунт. С тем же паролем просто впускаем */
+      const l = await rpc('vp_login', q).catch(() => { throw x; }); if (!x.n && S.rp !== q.p_phone) { S.tok = l.token; LS.set('tok', S.tok); await entered(); return; }
+      r = { token: l.token, ...await rpc('vp_new_recovery', { p_token: l.token, p_pass: f.pw }).catch(() => ({})) };
+    }
+    S.rp = q.p_phone; S.tok = r.token; if (wg) { S.gst.nu = 1; gsave(); } LS.set('tok', S.tok); await load().catch(x => { if (!S.st) throw x; }); S.rp = null; S.fresh = !wg; S.wg = wg; S.rc = r.recovery; if (!S.rc) { A.codeok(); return; } S.scr = 'code'; render(); },
   ask: async f => { S.ph = f.ph; await rpc('vp_help_ask', { p_phone: ph(f.ph) }); S.asked = true; render(); },
   msg: async f => { await call('vp_msg_send', { p_txt: f.t, ...(S.cu ? { p_user: S.cu } : {}) }); S.draft = ''; $('#mt').value = ''; await thread(); },
   recover: async f => { S.ph = f.ph; await gflush(); const r = await rpc('vp_recover', { p_phone: ph(f.ph), p_code: f.cd, p_pass: f.pw }); S.tok = r.token; LS.set('tok', S.tok); await load(); S.rc = r.recovery; home('today'); go('code'); },
@@ -382,7 +395,7 @@ const F = {
 const C = { nm: (w, k, v) => { const x = (w === 'me' ? S.st.me.tasks : G().tasks)[k]; x.n = Math.max(1, Math.min(k === 'zikr' ? 1e5 : 600, parseInt(v) || x.n)); saveTasks(w); }, fsum: v => { const g = G(); g.fine_sum = Math.max(1, Math.min(1e5, parseInt(v) || g.fine_sum)); gup({ fine_sum: g.fine_sum }); }, remat: v => { const [h, m] = v.split(':').map(Number); if (h >= 0) prof({ remind_at: h * 60 + m }, true).catch(() => { }); } };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const [f, ...a] = el.dataset.a.split('|'); A[f]?.(...a, el); });
 document.addEventListener('change', e => { const c = e.target.dataset?.c; if (c) { const [f, ...a] = c.split('|'); C[f]?.(...a, e.target.value); } });
-document.addEventListener('submit', async e => { const f = e.target; if (!f.dataset.f) return; e.preventDefault(); const b = $('[type=submit]', f), er = $('.err', f) || $('#view .err'); er.textContent = ''; b.disabled = true; try { await F[f.dataset.f](Object.fromEntries(new FormData(f))); } catch (x) { if (!x?.code) console.error(x); er.textContent = msg(x); } finally { b.disabled = false; } });
+document.addEventListener('submit', async e => { const f = e.target; if (!f.dataset.f) return; e.preventDefault(); const b = $('[type=submit]', f), er = $('.err', f) || $('#view .err'); er.textContent = ''; b.disabled = true; const w = setTimeout(() => { er.textContent = t('e_conn'); }, 2500); try { await F[f.dataset.f](Object.fromEntries(new FormData(f))); } catch (x) { if (!x?.code) console.error(x); clearTimeout(w); er.textContent = msg(x) + (x?.code === 'net' && !S.tok ? ' ' + t('e_net2') : ''); } finally { clearTimeout(w); if (er.textContent === t('e_conn')) er.textContent = ''; b.disabled = false; } });
 let qt = 0; document.addEventListener('input', e => { if (e.target.id === 'mt') { S.draft = e.target.value; e.target.style.height = '48px'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; } if (e.target.id !== 'cq') return; clearTimeout(qt); const q = e.target.value.trim(); if (q.length < 2) { S.found = null; wxRows(); return; } qt = setTimeout(async () => { const lo = q.toLowerCase(), own = CITIES.map((c, i) => ({ i, c })).filter(x => x.c.slice(0, 3).some(n => n.toLowerCase().startsWith(lo) || lat(n).toLowerCase().startsWith(lo))).map(x => ({ i: x.i })); let r = []; try { r = ((await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=8&language=${LG === 'ru' ? 'ru' : 'en'}&name=${encodeURIComponent(q)}`).then(x => x.json())).results || []).map(x => ({ n: x.name, lat: x.latitude, lng: x.longitude, tz: x.timezone, sub: [x.admin1, x.country].filter(Boolean).join(', ') })); } catch { } if (S.sheet !== 'city' || $('#cq')?.value.trim() !== q) return; S.found = [...own, ...r.filter(x => !own.some(o => Math.hypot(cp(o).lat - x.lat, cp(o).lng - x.lng) < .3))]; wxRows(); }, 350); });
 document.addEventListener('scroll', e => { if (e.target.classList?.contains('strip')) S.sx = e.target.scrollLeft; }, true);
 /* шторку можно потянуть вниз и закрыть */
