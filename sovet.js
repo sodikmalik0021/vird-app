@@ -43,7 +43,7 @@ const ysd = () => LS.get('yas') === S.st.today, yasc = () => { const h = clock()
 SH.yas = () => h2(t('ys_t'), t('ys_s')) + `<div class="stk" style="gap:10px"><button class="cta" data-a="yas|1">${ic('play', 20, 2)}${t('d_play')}</button><button class="cta lt" data-a="yas|0">${ic('book-open', 20, 2)}${t('ys_r')}</button>${alon() && al().ys ? '' : `<button class="txt" data-a="ysal">${t('ys_a')}</button>`}<p class="t13 sec ctr">${t('ys_n')}</p></div>`;
 A.yas = p => { LS.set('yas', S.st.today); if (S.sheet) { S.sheet = null; rs(); S.scr === 'read' || S.stack.push(S.scr); S.scr = 'read'; Q.s = 36; Q.go = 1; Q.ready = false; Q.lk = ''; render(); enter('read'); } else A.qopen(36, 1); if (+p) qplay(36, 1); };
 /* напоминание включают ради суры: намазы и пост остаются выключенными, пока человек не выберет их сам */
-A.ysal = async el => { if (alon()) { alset({ ys: 1 }); rs(); toast(t('remon')); return; } if (!kvv('alarm')) kvset('alarm', { ...al(), p: 0, s: 0, i: 0, ll: all2(), ys: 1 }); else if (!al().ys) kvset('alarm', { ...al(), ll: all2(), ys: 1 }); await A.alon(el); if (S.sheet === 'yas') rs(); };
+A.ysal = async el => { if (noacc('push')) return; if (alon()) { alset({ ys: 1 }); rs(); toast(t('remon')); return; } if (!kvv('alarm')) kvset('alarm', { ...al(), p: 0, s: 0, i: 0, ll: all2(), ys: 1 }); else if (!al().ys) kvset('alarm', { ...al(), ll: all2(), ys: 1 }); await A.alon(el); if (S.sheet === 'yas') rs(); };
 C.ysat = v => { const [h, m] = v.split(':').map(Number); if (h >= 0) alset({ yt: h * 60 + m }); };
 const yasgo = () => { if (S.st && S.scr !== 'welcome' && !S.sheet && S.scr !== 'read') open('yas'); };
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go === 'yasin') yasgo(); });
